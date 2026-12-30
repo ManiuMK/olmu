@@ -12,6 +12,7 @@ concurrency: wydanie
 jobs:
   budowa:
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     outputs:
       wersja: ${{ steps.wersja.outputs.wersja }}
       nowa: ${{ steps.wersja.outputs.nowa }}
@@ -30,12 +31,14 @@ jobs:
           ./test_logic
       - name: Budowanie
         run: |
-          sudo apt-get update -q
-          sudo apt-get install -yq g++-mingw-w64-x86-64 nsis
+          # Serwery pakietow potrafia sie zawiesic: krotki limit i ponowienia zamiast czekania bez konca.
+          A="-o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20"
+          for i in 1 2 3; do sudo timeout 150 apt-get $A update -q && sudo timeout 200 apt-get $A install -yq g++-mingw-w64-x86-64 nsis && break; sudo dpkg --configure -a; sleep 5; done
+          command -v makensis x86_64-w64-mingw32-g++
           mkdir -p zew && cd zew
           pip download -q sherpa-onnx-core==2.0.4 --no-deps --only-binary=:all: --platform win_amd64 --python-version 3.12 -d .
           unzip -q sherpa_onnx_core-*.whl
-          curl -fsSL -o bzip2.tar.gz http://archive.ubuntu.com/ubuntu/pool/main/b/bzip2/bzip2_1.0.8.orig.tar.gz
+          curl -fsSL --retry 4 --retry-all-errors --connect-timeout 15 --max-time 60 -o bzip2.tar.gz http://archive.ubuntu.com/ubuntu/pool/main/b/bzip2/bzip2_1.0.8.orig.tar.gz
           echo "ab5a03176ee106d3f0fa90e381da478ddae405918153cca248e682cd0c4a2269  bzip2.tar.gz" | sha256sum -c
           tar xzf bzip2.tar.gz
           cd ..
