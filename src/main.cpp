@@ -175,7 +175,7 @@ constexpr PanelDef DEFS[P_COUNT] = {
     {L"pitout", L"Po postoju (gdy czeka cię boks)", 330, 124, 16, 702, 500, buildPitOut},
     {L"session", L"Sesja: czas, pozycja, okrążenie", 500, 66, 16, 16, 500, buildSession},
     {L"combo", L"Deska z oponami (zamiast dwóch osobnych)", 690, 238, 424, 826, 0, buildCombo},
-    {L"hint", L"", 500, 116, 710, 440, 0, buildHint},
+    {L"hint", L"", 500, 138, 710, 440, 0, buildHint},
 };
 
 struct Panel {
@@ -196,12 +196,13 @@ struct Panel {
 // ---------- aplikacja ----------
 constexpr UINT WM_TRAY = WM_APP + 1, WM_VOICE = WM_APP + 2, WM_AI = WM_APP + 3, WM_UPDATE = WM_APP + 4;
 // Osobny uklad paneli na trening, kwalifikacje i wyscig.
-struct Place { bool enabled; int x, y, size; };
+struct Place { bool enabled; int x, y, size, wide = 100; };  // size: caly panel, wide: sama szerokosc (w procentach)
+constexpr int WIDE_MAX = 250;
 constexpr int LAYOUTS = 3;
 constexpr struct { const wchar_t *key, *label, *title; } LAYOUT_DEF[LAYOUTS] = {
     {L"practice", L"Trening", L"TRENING"}, {L"qualify", L"Kwalifikacje", L"KWALIFIKACJE"}, {L"race", L"Wyścig", L"WYŚCIG"}};
 constexpr int SCALES[] = {75, 100, 125, 150, 200}, LAYOUT = 3;
-enum { ID_EDIT = 1, ID_EXIT, ID_RESET, ID_FOCUS, ID_AUTO, ID_COPY, ID_VOICE, ID_SPOTTER, ID_BEEP, ID_TEST, ID_RADIO, ID_WINVOICE, ID_PANEL = 100, ID_SCALE = 200, ID_LAYOUT = 300, ID_TONE = 400, ID_HUMOR = 500, ID_AIMODE = 520, ID_MODEL = 540, ID_KEY = 560, ID_AITEST, ID_TALK = 580, ID_LEARN, ID_UNLEARN, ID_EARS, ID_AIERR, ID_GETVOICE, ID_LOGIN, ID_UPDATE = 600, ID_AUTOUPDATE, ID_LAUNCHER = 620, ID_GAME, ID_AUTOSTART, ID_FOLDER, ID_SEND, ID_ACCENT = 630, ID_ASK = 640, ID_ME = 650, ID_ALIGN = 660, ID_NAV = 700, ID_SLIDE = 720, ID_PICK = 740, ID_THUMB = 760, ID_LAPS = 800 };
+enum { ID_EDIT = 1, ID_EXIT, ID_RESET, ID_FOCUS, ID_AUTO, ID_COPY, ID_VOICE, ID_SPOTTER, ID_BEEP, ID_TEST, ID_RADIO, ID_WINVOICE, ID_PANEL = 100, ID_SCALE = 200, ID_LAYOUT = 300, ID_TONE = 400, ID_HUMOR = 500, ID_AIMODE = 520, ID_MODEL = 540, ID_KEY = 560, ID_AITEST, ID_TALK = 580, ID_LEARN, ID_UNLEARN, ID_EARS, ID_AIERR, ID_GETVOICE, ID_LOGIN, ID_UPDATE = 600, ID_AUTOUPDATE, ID_LAUNCHER = 620, ID_GAME, ID_AUTOSTART, ID_FOLDER, ID_SEND, ID_ACCENT = 630, ID_ASK = 640, ID_ME = 650, ID_ALIGN = 660, ID_MENU = 670, ID_DONE, ID_PLAIN, ID_NAV = 700, ID_SLIDE = 720, ID_PICK = 740, ID_THUMB = 760, ID_LAPS = 800, ID_EDGE = 900 };
 constexpr const wchar_t* HUMOR[] = {L"Poważny", L"Czasem zażartuje", L"Komik"};
 enum { AI_OFF, AI_KEY, AI_3LAPS, AI_LAP, AI_MODES };
 constexpr const wchar_t* AI_MODE[AI_MODES] = {L"Wyłączone", L"Tylko gdy pytam (rozmowa, Ctrl+Shift+F10)", L"Gdy pytam, co 3 okrążenia i na mecie", L"Gdy pytam, co okrążenie i na mecie"};
@@ -274,6 +275,8 @@ void iniStr(const wchar_t* sec, const wchar_t* key, const wchar_t* fmt, ...) {
 
 Place& place(int i) { return g_place[g_layout][i]; }
 double panelScale(int i) { return g_scale / 100.0 * place(i).size / 100.0; }
+double panelW(int i) { return DEFS[i].w * place(i).wide / 100.0; }  // szerokosc po rozciagnieciu, przed skala
+void buildPanel(int i, Scene& s, const Data& d) { DEFS[i].build(s, d); s.stretch(place(i).wide / 100.f); }
 int px(double v, double k) { return (int)std::floor(v * k + 0.5); }
 
 void saveSettings() {
@@ -309,13 +312,14 @@ void saveSettings() {
         iniStr(sec, L"x", L"%d", p.x);
         iniStr(sec, L"y", L"%d", p.y);
         iniStr(sec, L"size", L"%d", p.size);
+        iniStr(sec, L"width", L"%d", p.wide);
     }
 }
 
 void applySize(int i) {
     Panel& p = g_panel[i];
     const double k = panelScale(i);
-    p.canvas.resize(px(DEFS[i].w, k), px(DEFS[i].h, k), k);
+    p.canvas.resize(px(panelW(i), k), px(DEFS[i].h, k), k);
     p.stale = true;
     SetWindowPos(p.hwnd, nullptr, place(i).x, place(i).y, 0, 0, SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE);
 }
@@ -325,7 +329,7 @@ void defaultPositions() {
     for (int i = 0; i < P_COUNT; i++) {  // zachowuje odstep od najblizszej krawedzi (dziala tez na 21:9)
         const auto& d = DEFS[i];
         const double k = panelScale(i);
-        const int w = px(d.w, k), h = px(d.h, k), mid = d.x + d.w / 2;
+        const int w = px(panelW(i), k), h = px(d.h, k), mid = d.x + d.w / 2;
         place(i).x = mid < 640 ? px(d.x, k) : mid > 1500 ? sw - px(1920 - d.x - d.w, k) - w : sw / 2 + px(d.x - 960, k);
         place(i).y = d.y < 640 && d.x < 1500 ? px(d.y, k) : d.y < 500 ? px(d.y, k) : sh - px(1080 - d.y - d.h, k) - h;
     }
@@ -377,6 +381,7 @@ bool loadSettings() {  // true = nowy uklad, trzeba pokazac tryb ustawiania
             wchar_t sec[40]; _snwprintf(sec, 40, L"%ls.%ls", LAYOUT_DEF[g_layout].key, DEFS[i].key);
             const bool on = iniGet(DEFS[i].key, L"enabled", i != P_COMBO) && !(i == P_STRAT && g_layout != 2);  // strategia ma sens w wyscigu
             place(i).enabled = i == P_HINT || iniGet(sec, L"enabled", on) != 0;
+            place(i).wide = i == P_HINT || fresh ? 100 : (int)clampd(iniGet(sec, L"width", 100), 100, WIDE_MAX);
             place(i).size = i == P_HINT || fresh ? 100 : (int)clampd(iniGet(sec, L"size", iniGet(DEFS[i].key, L"size", 100)), 50, 200);
         }
         defaultPositions();
@@ -387,7 +392,7 @@ bool loadSettings() {  // true = nowy uklad, trzeba pokazac tryb ustawiania
             // Nowy panel laczony staje tam, gdzie gracz ma deske: ten sam rozmiar, prawy i dolny brzeg.
             if (i == P_COMBO && iniGet(sec, L"x", -99999) == -99999) {
                 const Place& q = place(P_DASH); p.size = q.size; const double k = panelScale(i);
-                p.x = std::max(0, q.x + px(DEFS[P_DASH].w - DEFS[i].w, k)); p.y = q.y;
+                p.x = std::max(0, q.x + px(panelW(P_DASH) - DEFS[i].w, k)); p.y = q.y;
                 continue;
             }
             // Monitor mogl zniknac od ostatniego razu - wtedy zostaje pozycja domyslna.
@@ -897,7 +902,7 @@ void renderAll(const Data& d, ULONGLONG now) {
         Panel& p = g_panel[i];
         if ((!p.stale && p.visible && now - p.drawn < (ULONGLONG)DEFS[i].every) || !wanted(i, d)) continue;
         p.drawn = now;
-        DEFS[i].build(g_scene, d);
+        buildPanel(i, g_scene, d);
         if (!p.stale && g_scene.same(g_last[i])) continue;
         p.canvas.present(p.hwnd, g_scene, (BYTE)(g_opacity * 255 / 100), g_edit);
         Scene& l = g_last[i];
@@ -999,9 +1004,9 @@ static int g_target = -1;  // panel, na ktorym otwarto menu
 SIZE panelSize(int i) {    // to, co naprawde widac; niektore panele sa nizsze niz ich okno
     static Scene s;
     if (!g_demo.count) makeDemo(g_demo);
-    DEFS[i].build(s, g_live && !g_edit ? g_data : g_demo);
+    buildPanel(i, s, g_live && !g_edit ? g_data : g_demo);
     const double k = panelScale(i);
-    return {px(DEFS[i].w, k), px(s.h < DEFS[i].h ? s.h : DEFS[i].h, k)};
+    return {px(panelW(i), k), px(s.h < DEFS[i].h ? s.h : DEFS[i].h, k)};
 }
 RECT screenOf(int x, int y, SIZE s) {  // monitor, na ktorym lezy srodek panelu
     MONITORINFO mi{}; mi.cbSize = sizeof mi;
@@ -1023,6 +1028,12 @@ void alignPanel(int i, Align a) {
     Place& p = place(i); const SIZE s = panelSize(i); const int v = alignedPos(a, screenOf(p.x, p.y, s), s);
     (a < AL_TOP ? p.x : p.y) = v;
     applySize(i); saveSettings(); tick();
+}
+// Rozciaganie za lewa albo prawa krawedz: przeciwna zostaje na miejscu. w0, x0 = szerokosc i polozenie przy zlapaniu.
+void stretchPanel(int i, bool left, int w0, int x0, int dx) {
+    Place& p = place(i); const double full = DEFS[i].w * panelScale(i);
+    p.wide = (int)(clampd((w0 + (left ? -dx : dx)) / full * 100, 100, WIDE_MAX) + .5);
+    p.x = left ? x0 + w0 - px(panelW(i), panelScale(i)) : x0;
 }
 // Przyciaganie przy przesuwaniu; zwraca, do czego sie przykleil (-1 = do niczego).
 int snap(int& v, bool vertical, const RECT& r, SIZE s, int reach) {
@@ -1084,16 +1095,20 @@ void tick() {
 }
 
 void stepAside(bool on);
+void shield(bool on);  // blokada wszystkiego pod overlayami
 void setEdit(bool on) {
-    if (on != g_edit) stepAside(on);
+    const bool change = on != g_edit;
+    if (change && on) { stepAside(true); shield(true); }
     g_edit = on;
     for (auto& p : g_panel) {
         const LONG_PTR ex = GetWindowLongPtrW(p.hwnd, GWL_EXSTYLE);
         SetWindowLongPtrW(p.hwnd, GWL_EXSTYLE, on ? ex & ~WS_EX_TRANSPARENT : ex | WS_EX_TRANSPARENT);
+        if (on) SetWindowPos(p.hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);  // nad blokade tla
         p.stale = true;
     }
     if (!on) saveSettings();
     tick();
+    if (change && !on) { shield(false); stepAside(false); }  // ramki znikaja od razu, dopiero potem oddajemy sterowanie grze
 }
 
 void trayIcon(bool add) {
@@ -1133,90 +1148,55 @@ void stepAside(bool on) { g_launcher.stepAside(on); }
 void planState(int s) { g_launcher.plan = s; g_launcher.redraw(); }
 bool quietCheck() { const bool q = g_launcher.quiet; g_launcher.quiet = false; return q; }
 
+#include "menu.h"
+
 void showMenu() {
-    HMENU m = CreatePopupMenu(), sc = CreatePopupMenu(), la = CreatePopupMenu(), vo = CreatePopupMenu();
-    AppendMenuW(m, 0, ID_LAUNCHER, L"Otwórz launcher");
-    SetMenuDefaultItem(m, ID_LAUNCHER, FALSE);
-    AppendMenuW(m, g_edit ? MF_CHECKED : 0, ID_EDIT, L"Tryb ustawiania\tCtrl+Shift+F9");
-    AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
-    if (g_target >= 0) {
-        HMENU al = CreatePopupMenu();
-        for (int a = 0; a < ALIGNS; a++) { if (a == AL_TOP) AppendMenuW(al, MF_SEPARATOR, 0, nullptr); AppendMenuW(al, 0, ID_ALIGN + a, ALIGN[a]); }
-        AppendMenuW(m, MF_POPUP, (UINT_PTR)al, L"Wyrównaj ten panel do ekranu");
-        AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
+    DarkMenu d; const HMENU m = d.root; wchar_t b[96];
+    const auto on = [](bool x) { return x ? DarkMenu::CHECK : 0; };
+    if (g_target >= 0) {  // menu jednego panelu
+        const auto& in = Launcher::info(g_target); std::wstring t = in.name; CharUpperBuffW(&t[0], (DWORD)t.size());
+        d.add(m, 0, t.c_str(), DarkMenu::HEAD, in.ic); d.line(m);
+        const HMENU al = d.sub(m, L"Wyrównaj do ekranu", 23);
+        for (int a = 0; a < ALIGNS; a++) { if (a == AL_TOP) d.line(al); d.add(al, ID_ALIGN + a, ALIGN[a], 0, 22 + a); }
+        const Place& p = place(g_target);
+        _snwprintf(b, 96, L"Przywróć rozmiar i szerokość\t%d%% / %d%%", p.size, p.wide); d.add(m, ID_PLAIN, b, p.size == 100 && p.wide == 100 ? DarkMenu::OFF : 0, 11);
+        d.add(m, ID_PANEL + g_target, L"Ukryj ten overlay", 0, 28);
+        d.line(m);
+    } else {
+        d.add(m, ID_LAUNCHER, L"Otwórz launcher", DarkMenu::MAIN, 0);
+        if (!g_edit) d.add(m, ID_EDIT, L"Ustaw overlaye na ekranie\tCtrl+Shift+F9", 0, 2);
+        d.line(m);
     }
-    for (int i = 0; i < P_MENU; i++) AppendMenuW(m, place(i).enabled ? MF_CHECKED : 0, ID_PANEL + i, DEFS[i].label);
-    AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
-    for (int k = 0; k < LAYOUTS; k++) AppendMenuW(la, k == g_layout ? MF_CHECKED : 0, ID_LAYOUT + k, LAYOUT_DEF[k].label);
-    AppendMenuW(la, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(la, g_autoLayout ? MF_CHECKED : 0, ID_AUTO, L"Przełączaj sam według sesji");
-    AppendMenuW(la, 0, ID_COPY, L"Skopiuj ten układ do pozostałych");
-    wchar_t cur[40]; _snwprintf(cur, 40, L"Układ: %ls", LAYOUT_DEF[g_layout].label);
-    AppendMenuW(m, MF_POPUP, (UINT_PTR)la, cur);
-    AppendMenuW(vo, g_voiceOn ? MF_CHECKED : 0, ID_VOICE, L"Inżynier mówi");
-    AppendMenuW(vo, (g_spotterOn ? MF_CHECKED : 0) | (g_voiceOn ? 0 : MF_GRAYED), ID_SPOTTER, L"Auta przy boku (po lewej / po prawej)");
-    AppendMenuW(vo, g_beepOn ? MF_CHECKED : 0, ID_BEEP, L"Sygnał przy LIFT");
-    AppendMenuW(vo, MF_SEPARATOR, 0, nullptr);
-    HMENU to = CreatePopupMenu();
-    for (int i = 0; i < (int)ARRAYSIZE(TONES); i++) AppendMenuW(to, TONES[i].semitones == g_voice.tone ? MF_CHECKED : 0, ID_TONE + i, TONES[i].label);
-    const UINT own = g_voice.useWindows ? MF_GRAYED : 0;
-    AppendMenuW(vo, MF_POPUP | own, (UINT_PTR)to, L"Ton głosu");
-    AppendMenuW(vo, (g_voice.radio ? MF_CHECKED : 0) | own, ID_RADIO, L"Efekt radia zespołu");
-    AppendMenuW(vo, g_voice.useWindows ? MF_CHECKED : 0, ID_WINVOICE, L"Użyj głosu Windows zamiast wbudowanego");
-    AppendMenuW(vo, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(vo, 0, ID_TEST, L"Test głosu i sygnału");
-    AppendMenuW(vo, MF_SEPARATOR, 0, nullptr);
-    HMENU hu = CreatePopupMenu(), ai = CreatePopupMenu();
-    for (int i = 0; i < 3; i++) AppendMenuW(hu, i == g_joker.level ? MF_CHECKED : 0, ID_HUMOR + i, HUMOR[i]);
-    AppendMenuW(vo, MF_POPUP, (UINT_PTR)hu, L"Poczucie humoru");
-    for (int i = 0; i < AI_MODES; i++) AppendMenuW(ai, i == g_aiMode ? MF_CHECKED : 0, ID_AIMODE + i, AI_MODE[i]);
-    AppendMenuW(ai, MF_SEPARATOR, 0, nullptr);
-    for (int i = 0; i < (int)ARRAYSIZE(MODELS); i++) AppendMenuW(ai, i == g_aiModel ? MF_CHECKED : 0, ID_MODEL + i, MODELS[i].label);
-    AppendMenuW(ai, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(ai, 0, ID_KEY, MODELS[g_aiModel].who == GROQ ? L"Klucz Groq (darmowy)..." : MODELS[g_aiModel].who == CLAUDE_PLAN ? L"Sprawdź, czy wszystko działa..." : L"Klucz Claude...");
-    if (MODELS[g_aiModel].who == CLAUDE_PLAN) AppendMenuW(ai, 0, ID_LOGIN, L"Zaloguj do Claude...");
-    AppendMenuW(ai, 0, ID_GETVOICE, g_ai.voiceInstalled() ? L"Pobierz głos AI jeszcze raz" : L"Pobierz głos AI (ok. 130 MB)...");
-    AppendMenuW(ai, 0, ID_AITEST, L"Test: powiedz coś");
-    AppendMenuW(vo, MF_POPUP, (UINT_PTR)ai, L"Żywe AI");
-    HMENU ta = CreatePopupMenu();
-    const bool ears = g_ai.earsInstalled();
-    wchar_t now[96];
-    if (!g_btn.device) wcscpy(now, L"Mów: przytrzymaj Ctrl+Shift+F10");
-    else _snwprintf(now, 96, g_btn.device == 1 ? L"Mów: przytrzymaj klawisz (kod %d)" : L"Mów: przytrzymaj przycisk %d kierownicy", g_btn.button);
-    now[95] = 0;
-    AppendMenuW(ta, MF_GRAYED, 0, now);
-    const bool brain = !g_aiOffByUser && g_ai.hasKey(MODELS[g_aiModel].who);
-    std::wstring who = brain ? std::wstring(L"Odpowiada: ") + MODELS[g_aiModel].label : L"Odpowiada: tylko proste odpowiedzi z danych (AI wyłączone lub nieustawione)";
-    AppendMenuW(ta, MF_GRAYED, 0, who.c_str());
-    if (const char* used = g_ai.planUsed; used && brain && MODELS[g_aiModel].who == CLAUDE_PLAN) {
-        wchar_t last[96]; _snwprintf(last, 96, L"Ostatnio: %hs, odpowiedź po %.1f s", used, g_ai.planMs / 1000.0); last[95] = 0;
-        AppendMenuW(ta, MF_GRAYED, 0, last);
+    const HMENU ov = d.sub(m, L"Overlaye", 1);
+    for (int i = 0; i < P_MENU; i++) d.add(ov, ID_PANEL + i, Launcher::info(i).name, on(place(i).enabled), Launcher::info(i).ic);
+    _snwprintf(b, 96, L"Układ: %ls", LAYOUT_DEF[g_layout].label);
+    const HMENU la = d.sub(m, b, 2);
+    for (int k = 0; k < LAYOUTS; k++) d.add(la, ID_LAYOUT + k, LAYOUT_DEF[k].label, on(k == g_layout));
+    d.line(la); d.add(la, ID_AUTO, L"Auto: zmieniaj z sesją", on(g_autoLayout)); d.add(la, ID_COPY, L"Skopiuj ten układ do pozostałych");
+    _snwprintf(b, 96, L"Rozmiar wszystkich: %d%%", g_scale);
+    const HMENU sc = d.sub(m, b, 27);
+    for (int i = 0; i < (int)ARRAYSIZE(SCALES); i++) { _snwprintf(b, 96, L"%d%%", SCALES[i]); d.add(sc, ID_SCALE + i, b, on(SCALES[i] == g_scale)); }
+    d.add(m, ID_RESET, L"Przywróć domyślny układ", 0, 11);
+    d.line(m);
+    if (g_edit) d.add(m, ID_DONE, L"Gotowe, zakończ ustawianie\tEsc", DarkMenu::MAIN, 13);
+    else {
+        const HMENU vo = d.sub(m, L"Głos inżyniera", 4);
+        d.add(vo, ID_VOICE, L"Inżynier mówi", on(g_voiceOn)); d.add(vo, ID_SPOTTER, L"Auta przy boku", on(g_spotterOn) | (g_voiceOn ? 0 : DarkMenu::OFF)); d.add(vo, ID_BEEP, L"Sygnał przy LIFT", on(g_beepOn)); d.add(vo, ID_RADIO, L"Efekt radia", on(g_voice.radio));
+        d.line(vo); d.add(vo, ID_TEST, L"Posłuchaj", 0, 14); d.add(vo, ID_NAV + Launcher::VOICE, L"Więcej ustawień głosu...", 0, 6);
+        const HMENU ai = d.sub(m, L"AI i rozmowa", 5);
+        d.add(ai, ID_TALK, L"Zapytaj teraz (mów po sygnale)", g_ai.earsInstalled() ? 0 : DarkMenu::OFF, 15); d.add(ai, ID_NAV + Launcher::TALK, L"Rozmowa", 0, 3);
+        d.line(ai); for (int i = 0; i < AI_MODES; i++) d.add(ai, ID_AIMODE + i, i == AI_OFF ? L"Wyłączone" : i == AI_KEY ? L"Tylko gdy pytam" : i == AI_3LAPS ? L"Też co 3 okrążenia" : L"Też co okrążenie", on(i == g_aiMode));
+        d.line(ai); d.add(ai, ID_NAV + Launcher::BRAIN, L"Model, logowanie i klucze...", 0, 6);
+        d.add(m, ID_FOCUS, L"Ukryj, gdy gra nie jest na wierzchu", on(g_hideUnfocused));
+        d.line(m);
+        d.add(m, ID_UPDATE, L"Sprawdź aktualizacje\t" LMU_WVERSION, 0, 12); d.add(m, ID_NAV + Launcher::SETTINGS, L"Ustawienia", 0, 6);
+        d.add(m, ID_EXIT, L"Wyłącz overlay", 0, 29);
     }
-    if (!g_aiError.empty()) AppendMenuW(ta, 0, ID_AIERR, L"Pokaż ostatni błąd AI...");
-    AppendMenuW(ta, 0, ID_LEARN, L"Przypisz przycisk (kierownica lub klawiatura)...");
-    AppendMenuW(ta, g_btn.device ? 0 : MF_GRAYED, ID_UNLEARN, L"Usuń przypisany przycisk");
-    AppendMenuW(ta, ears ? 0 : MF_GRAYED, ID_TALK, L"Zapytaj teraz (mów po sygnale)");
-    AppendMenuW(ta, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(ta, 0, ID_EARS, ears ? L"Pobierz rozumienie mowy jeszcze raz" : L"Pobierz rozumienie mowy (ok. 470 MB)...");
-    AppendMenuW(vo, MF_POPUP, (UINT_PTR)ta, L"Rozmowa z inżynierem");
-    AppendMenuW(m, MF_POPUP, (UINT_PTR)vo, L"Głos i dźwięk");
-    for (int i = 0; i < (int)ARRAYSIZE(SCALES); i++) {
-        wchar_t b[8]; _snwprintf(b, 8, L"%d%%", SCALES[i]);
-        AppendMenuW(sc, SCALES[i] == g_scale ? MF_CHECKED : 0, ID_SCALE + i, b);
-    }
-    AppendMenuW(m, MF_POPUP, (UINT_PTR)sc, L"Rozmiar wszystkich");
-    AppendMenuW(m, 0, ID_RESET, L"Przywróć domyślny układ");
-    AppendMenuW(m, g_hideUnfocused ? MF_CHECKED : 0, ID_FOCUS, L"Ukryj, gdy gra nie jest aktywna");
-    AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(m, 0, ID_UPDATE, L"Sprawdź aktualizacje (masz " LMU_WVERSION L")");
-    AppendMenuW(m, g_autoUpdate ? MF_CHECKED : 0, ID_AUTOUPDATE, L"Sprawdzaj aktualizacje sam");
-    AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
-    AppendMenuW(m, 0, ID_EXIT, L"Zakończ");
-    POINT p; GetCursorPos(&p);
-    SetForegroundWindow(g_main);
-    TrackPopupMenu(m, TPM_RIGHTBUTTON, p.x, p.y, 0, g_main, nullptr);
-    DestroyMenu(m);
+    const int id = d.show(g_edit ? g_shield.window() : g_main);
+    if (id) PostMessageW(g_main, WM_COMMAND, id, 0);
 }
+
+void shield(bool on) { g_shield.show(on); }
 
 void testVoice() {  // przy zmianie glosu od razu slychac roznice
     for (const wchar_t* t : {L"Radio działa. Słyszę cię dobrze.", L"Boks za dwa okrążenia.", L"Ustaw energię na 64 procent."}) g_voice.say(t, false, g_main, WM_VOICE);
@@ -1226,7 +1206,12 @@ void command(int id) {
     g_userUntil = GetTickCount64() + 90000;
     if (id == ID_EDIT) { setEdit(!g_edit); return; }
     if (id == ID_EXIT) { DestroyWindow(g_main); return; }
-    if (id == ID_LAUNCHER) { g_launcher.open(); return; }
+    if (id == ID_DONE) { if (g_edit) setEdit(false); return; }
+    if (id == ID_MENU) { g_target = -1; showMenu(); return; }
+    if (id == ID_PLAIN) { if (g_target >= 0) { place(g_target).size = place(g_target).wide = 100; applySize(g_target); saveSettings(); tick(); } return; }
+    if (id == ID_LAUNCHER) {
+        if (g_edit) setEdit(false);
+        g_launcher.open(); return; }
     if (id == ID_GAME) { ShellExecuteW(nullptr, L"open", L"steam://rungameid/2399420", nullptr, nullptr, SW_SHOWNORMAL); return; }
     if (id == ID_FOLDER) { ShellExecuteW(nullptr, L"open", g_dir, nullptr, nullptr, SW_SHOWNORMAL); return; }
     if (id == ID_AUTOSTART) { Launcher::setAutostart(!Launcher::autostart()); g_launcher.redraw(); return; }
@@ -1303,7 +1288,7 @@ void command(int id) {
         testVoice();
     }
     else if (id == ID_RESET) {
-        for (int i = 0; i < P_COUNT; i++) place(i).size = 100;
+        for (int i = 0; i < P_COUNT; i++) place(i).size = place(i).wide = 100;
         defaultPositions();
         for (int i = 0; i < P_COUNT; i++) applySize(i);
     }
@@ -1318,12 +1303,25 @@ void command(int id) {
 }
 
 LRESULT CALLBACK panelProc(HWND h, UINT m, WPARAM w, LPARAM l) {
-    static SIZE held{}; static POINT grab{};
+    static SIZE held{}; static POINT grab{}; static int pull = 0, pullW = 0, pullX = 0;  // pull: 1 = za lewa krawedz, 2 = za prawa
     int i = 0;
     while (i < P_COUNT && g_panel[i].hwnd != h) i++;
     switch (m) {
         case WM_CLOSE: PostMessageW(g_main, WM_CLOSE, 0, 0); return 0;  // zamkniecie panelu = zamkniecie calego overlaya
-        case WM_NCHITTEST: return HTCAPTION;  // caly panel mozna przeciagac (mysz dostaje tylko w trybie ustawiania)
+        case WM_NCHITTEST: {  // caly panel mozna przeciagac, a za boczne krawedzie rozciagac (mysz dostaje tylko w trybie ustawiania)
+            RECT r; GetWindowRect(h, &r); const int x = (short)LOWORD(l), e = px(9, g_scale / 100.0);
+            return i < P_MENU && (x < r.left + e || x >= r.right - e) ? HTCLIENT : HTCAPTION;
+        }
+        case WM_SETCURSOR: if (LOWORD(l) == HTCLIENT) { SetCursor(LoadCursorW(nullptr, IDC_SIZEWE)); return TRUE; } break;
+        case WM_LBUTTONDOWN:
+            if (i < P_MENU) { RECT r; GetWindowRect(h, &r); GetCursorPos(&grab); pullW = r.right - r.left; pullX = r.left; pull = grab.x < (r.left + r.right) / 2 ? 1 : 2; SetCapture(h); }
+            return 0;
+        case WM_MOUSEMOVE:
+            if (pull && !(w & MK_LBUTTON)) { pull = 0; ReleaseCapture(); saveSettings(); }  // puszczenie przycisku moglo nas ominac
+            if (pull && i < P_MENU) { POINT c; GetCursorPos(&c); const int was = place(i).wide; stretchPanel(i, pull == 1, pullW, pullX, c.x - grab.x); if (place(i).wide != was) { applySize(i); tick(); } }
+            return 0;
+        case WM_LBUTTONUP: if (pull) { pull = 0; ReleaseCapture(); saveSettings(); if (g_edit) g_shield.focus(); } return 0;
+        case WM_CAPTURECHANGED: pull = 0; return 0;
         case WM_NCRBUTTONDOWN: return 0;  // inaczej system czeka tu na puszczenie przycisku i menu nigdy sie nie otwiera
         case WM_NCRBUTTONUP: g_target = i < P_MENU ? i : -1; showMenu(); return 0;
         case WM_ENTERSIZEMOVE: if (i < P_COUNT) { RECT r; GetWindowRect(h, &r); GetCursorPos(&grab); grab.x -= r.left; grab.y -= r.top; held = panelSize(i); } return 0;
@@ -1342,7 +1340,9 @@ LRESULT CALLBACK panelProc(HWND h, UINT m, WPARAM w, LPARAM l) {
                 applySize(i); tick();
             }
             return 0;
+        case WM_KEYDOWN: if (w == VK_ESCAPE && g_edit) PostMessageW(g_main, WM_COMMAND, ID_DONE, 0); return 0;
         case WM_EXITSIZEMOVE:
+            if (g_edit) g_shield.focus();  // klawiatura wraca do blokady, zeby Esc dzialal
             if (i < P_COUNT) {
                 RECT r; GetWindowRect(h, &r);
                 place(i).x = r.left; place(i).y = r.top;
@@ -1357,6 +1357,8 @@ LRESULT CALLBACK mainProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     if (m == g_taskbarMsg && m) { trayIcon(true); return 0; }
     switch (m) {
         case WM_TIMER: tick(); return 0;
+        case WM_MEASUREITEM: if (DarkMenu::now()) DarkMenu::now()->measure(*(MEASUREITEMSTRUCT*)l); return TRUE;
+        case WM_DRAWITEM: if (DarkMenu::now()) DarkMenu::now()->draw(*(DRAWITEMSTRUCT*)l); return TRUE;
         case WM_HOTKEY: if (w != 2) setEdit(!g_edit);
             else { talkStart(false, true); if (g_talk != TALK_RECORD) talkKey(); }  // przytrzymanie = rozmowa, klikniecie = "co slychac?"
             return 0;

@@ -1,5 +1,11 @@
 # Zmiany
 
+## 2.5.0
+
+- Rozciąganie overlayów na boki, do 250% szerokości: za lewą lub prawą krawędź na ekranie i na miniaturze albo suwakiem `Szerokość` na stronie `Overlaye`. Litery i rysunki się nie zniekształcają.
+- Menu pod prawym przyciskiem w wyglądzie launchera, krótsze, z ikonami. Na panelu pokazuje opcje tego panelu.
+- Podczas ustawiania na prawdziwym ekranie tło jest przyciemnione i zablokowane: kliknięcia, kółko i klawiatura nie trafiają do gry ani innych okien. Widać osie ekranu, a `Esc` kończy ustawianie.
+
 ## 2.4.1
 
 - Przełącznik zmiany układu z sesją nazywa się teraz `AUTO`. Napisy w launcherze nie są już ucinane.

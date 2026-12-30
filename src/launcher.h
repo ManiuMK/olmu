@@ -37,7 +37,9 @@ constexpr const char* ICON[] = {
     "M20 4 20 20 M5 7 16 7 16 11 5 11 5 7 M10 14 16 14 16 18 10 18 10 14",
     "M4 4 20 4 M7 8 11 8 11 19 7 19 7 8 M14 8 18 8 18 14 14 14 14 8",
     "M3 12 21 12 M7 6 11 6 11 18 7 18 7 6 M14 8.5 18 8.5 18 15.5 14 15.5 14 8.5",
-    "M4 20 20 20 M7 5 11 5 11 16 7 16 7 5 M14 10 18 10 18 16 14 16 14 10"};                                          // 21 radar
+    "M4 20 20 20 M7 5 11 5 11 16 7 16 7 5 M14 10 18 10 18 16 14 16 14 10",
+    "M3 12 7 7 12 5.5 17 7 21 12 17 17 12 18.5 7 17 3 12 O12 12 2.6 M4 20 20 4",         // 28 ukryj
+    "M12 3 12 12 M7.5 6 5 9 4.5 13 6.5 17.5 12 20 17.5 17.5 19.5 13 19 9 16.5 6"};       // 29 wylacz                                          // 21 radar
 
 class Launcher {
 public:
@@ -61,6 +63,7 @@ public:
         if (on) { back_ = visible(); if (back_) ShowWindow(hwnd, SW_MINIMIZE); }
         else if (back_) { back_ = false; open(); }
     }
+    static void gdip() { static ULONG_PTR token = 0; if (!token) { Gdiplus::GdiplusStartupInput in; Gdiplus::GdiplusStartup(&token, &in, nullptr); } }
     bool quiet = false;               // ciche sprawdzenie logowania: bez okienek
     void checkPlan() {
         if (plan >= 0 || MODELS[g_aiModel].who != CLAUDE_PLAN || !g_ai.hasKey(CLAUDE_PLAN) || g_ai.busy()) return;
@@ -80,7 +83,7 @@ private:
     enum F { HERO, H1, NUM, H2, BODY, SMALL, LABEL, FONTS_ };
     struct Hit { float x, y, w, h; int id; };
     int page_ = HOME, hover_ = 0, drag_ = 0, pick_ = P_STAND; bool back_ = false, told_ = false, tracking_ = false;
-    int grabX_ = 0, grabY_ = 0, guideX_ = -1, guideY_ = -1;  // guide: do czego przykleil sie przesuwany panel
+    int grabX_ = 0, grabY_ = 0, grabW_ = 0, grabP_ = 0, guideX_ = -1, guideY_ = -1;  // guide: do czego przykleil sie przesuwany panel
     double k_ = 1; UINT dpi_ = 96;
     HFONT font_[FONTS_] = {}; int gap_[FONTS_] = {}; HWND edit_ = nullptr; HBRUSH editBg_ = nullptr;
     HDC dc_ = nullptr; HBITMAP bmp_ = nullptr; DWORD* px_ = nullptr; int w_ = 0, h_ = 0;
@@ -140,8 +143,7 @@ private:
     // Obrazek z zasobow, przeskalowany tak, by wypelnil prostokat.
     static void picture(int id, int w, int h, std::vector<DWORD>& out, float focusX) {
         out.assign((size_t)w * h, 0xFF0C0F15);
-        static ULONG_PTR token = 0;
-        if (!token) { Gdiplus::GdiplusStartupInput in; Gdiplus::GdiplusStartup(&token, &in, nullptr); }
+        gdip();
         const HRSRC r = FindResourceW(nullptr, MAKEINTRESOURCEW(id), RT_RCDATA);
         if (!r) return;
         const DWORD n = SizeofResource(nullptr, r);
@@ -464,7 +466,9 @@ private:
         static const struct { const Info* p; int n; const wchar_t* t; } G[GROUPS] = {{A, 5, L"JAZDA"}, {B, 5, L"WYŚCIG"}, {C, 4, L"AUTO"}, {D, 3, L"TOR"}};
         title = G[g].t; n = G[g].n; return G[g].p;
     }
+    public:
     static const Info& info(int p) { const wchar_t* t; int n; for (int g = 0; g < GROUPS; g++) { const Info* i = group(g, t, n); for (int k = 0; k < n; k++) if (i[k].p == p) return i[k]; } return *group(0, t, n); }
+private:
     float sessions(float y) {
         float x = L;
         for (int i = 0; i < LAYOUTS; i++) x = choice(x, y, LAYOUT_DEF[i].title, i == g_layout, ID_LAYOUT + i, 128);
@@ -491,14 +495,14 @@ private:
             y += 3;
         }
         // Podglad: prawdziwy panel z przykladowymi danymi.
-        const Info& c = info(pick_); const float px = L + lw + 12, pw = CW - lw - 12, ph = 372;
+        const Info& c = info(pick_); const float px = L + lw + 12, pw = CW - lw - 12, ph = 340;
         box(px, y0, pw, ph, 4, SIDEBAR, 235);
         for (int i = 1; i < 24; i++) box(px + i * pw / 24, y0, 1, ph, 0, WHITE, 7);
         for (int i = 1; i < 13; i++) box(px, y0 + i * ph / 13, pw, 1, 0, WHITE, 7);
         text(px + 16, y0 + 10, 200, 20, LABEL, FAINT, L"PODGLĄD");
-        DEFS[pick_].build(scene_, demo());
-        const double pk = min(k_ * 1.3, min((pw - 48) * k_ / DEFS[pick_].w, (ph - 64) * k_ / max(1.f, scene_.h)));
-        const int w = max(1, (int)(DEFS[pick_].w * pk)), h = max(1, (int)(DEFS[pick_].h * pk));
+        buildPanel(pick_, scene_, demo());
+        const double pk = min(k_ * 1.3, min((pw - 48) * k_ / panelW(pick_), (ph - 64) * k_ / max(1.f, scene_.h)));
+        const int w = max(1, (int)(panelW(pick_) * pk)), h = max(1, (int)(DEFS[pick_].h * pk));
         pv_.resize(w, h, pk); pv_.render(scene_, (BYTE)(g_opacity * 255 / 100), false);
         blend(pv_, X(px + pw / 2) - pv_.width() / 2, X(y0 + ph / 2 + 8) - pv_.height() / 2, place(pick_).enabled ? 256 : 110);
         const float by = y0 + ph + 12;
@@ -507,15 +511,16 @@ private:
         hit(px + pw - 70, by + 14, 60, 32, ID_PANEL + pick_); knob(px + pw - 58, by + 19, place(pick_).enabled);
         box(px + 16, by + 66, pw - 32, 1, 0, HAIR);
         slider(px + 18, by + 74, pw - 36, L"Rozmiar tego overlaya", place(pick_).size, 50, 200, ID_SLIDE + 2);
-        slider(px + 18, by + 106, pw - 36, L"Krycie tła, wszystkie", g_opacity, 0, 100, ID_SLIDE + 1);
-        float x = button(px + 18, by + 148, L"USTAW NA EKRANIE", ID_NAV + PLACE, true, 0, 2);
-        button(x, by + 148, L"SKOPIUJ ZESTAW DO INNYCH SESJI", ID_COPY);
+        slider(px + 18, by + 106, pw - 36, L"Szerokość", place(pick_).wide, 100, WIDE_MAX, ID_SLIDE + 3);
+        slider(px + 18, by + 138, pw - 36, L"Krycie tła, wszystkie", g_opacity, 0, 100, ID_SLIDE + 1);
+        float x = button(px + 18, by + 180, L"USTAW NA EKRANIE", ID_NAV + PLACE, true, 0, 2);
+        button(x, by + 180, L"SKOPIUJ ZESTAW DO INNYCH SESJI", ID_COPY);
     }
 
     // ---- uklad ekranu ----
     float sx_ = 0, sy_ = 0, sw_ = 0; double mini_ = 1;  // miniatura: polozenie, szerokosc i skala wzgledem ekranu
     void screen() {
-        head(L"UKŁAD EKRANU", L"Przeciągnij overlay myszą, kółkiem zmień jego rozmiar. Zmiany działają od razu.");
+        head(L"UKŁAD EKRANU", L"Przeciągnij overlay, kółkiem zmień rozmiar, a za lewą lub prawą krawędź rozciągnij.");
         const bool any = place(pick_).enabled; wchar_t at[80]; _snwprintf(at, 80, any ? L"WYRÓWNAJ: %ls" : L"KLIKNIJ OVERLAY, ŻEBY GO WYRÓWNAĆ", info(pick_).name); at[79] = 0;
         text(R - 420, 50, 420, 20, LABEL, any ? WHITE : DIM, at, DT_SINGLELINE | DT_VCENTER | DT_RIGHT);
         for (int a = 0; a < ALIGNS; a++) {
@@ -533,25 +538,32 @@ private:
             std::fill(px_ + (size_t)y * w_ + X(sx_), px_ + (size_t)y * w_ + X(sx_ + sw_), conv(c));
         }
         for (int i = -5; i < 6; i++) seg(sx_ + sw_ / 2 + i * 7.f, sy_ + sh * .46f, sx_ + sw_ / 2 + i * sw_ / 11, sy_ + sh - 2, i % 5 ? .8f : 2.5f, WHITE, i % 5 ? 22 : 90);
-        if (drag_ >= ID_THUMB) {  // linie pomocnicze
+        if (drag_ >= ID_THUMB && drag_ < ID_EDGE) {  // linie pomocnicze
             const float cx = sx_ + sw_ * (guideX_ == 0 ? .008f : guideX_ == 1 ? .5f : .992f), cy = sy_ + sh * (guideY_ == 0 ? .015f : guideY_ == 1 ? .5f : .985f);
             if (guideX_ >= 0) seg(cx, sy_, cx, sy_ + sh, 1.6f, g_accent);
             if (guideY_ >= 0) seg(sx_, cy, sx_ + sw_, cy, 1.6f, g_accent);
         }
+        int tag = -1; float tagX = 0, tagY = 0;  // podpis pod mysza rysujemy na koncu, zeby nic go nie zaslonilo
         for (int i = 0; i < P_MENU; i++) {
             if (!place(i).enabled) continue;
-            const double k = panelScale(i) * mini_; const int w = max(1, (int)(DEFS[i].w * k)), h = max(1, (int)(DEFS[i].h * k));
+            const double k = panelScale(i) * mini_; const int w = max(1, (int)(panelW(i) * k)), h = max(1, (int)(DEFS[i].h * k));
             const int key = w * 4096 + h + g_opacity * 1000003 + (int)(g_accent * 31);
-            if (key != thumbKey_[i]) { thumbKey_[i] = key; DEFS[i].build(scene_, demo()); thumb_[i].resize(w, h, k); thumb_[i].render(scene_, (BYTE)(g_opacity * 255 / 100), false); }
+            if (key != thumbKey_[i]) { thumbKey_[i] = key; buildPanel(i, scene_, demo()); thumb_[i].resize(w, h, k); thumb_[i].render(scene_, (BYTE)(g_opacity * 255 / 100), false); }
             const int x = X(sx_) + (int)(place(i).x * mini_), y = X(sy_) + (int)(place(i).y * mini_);
             blend(thumb_[i], x, y);
             const float fx = (float)(x / k_), fy = (float)(y / k_), fw = (float)(thumb_[i].width() / k_), fh = (float)(thumb_[i].height() / k_);
             if (i == pick_) { seg(fx, fy, fx + fw, fy, 1, WHITE, 150); seg(fx, fy + fh, fx + fw, fy + fh, 1, WHITE, 150); seg(fx, fy, fx, fy + fh, 1, WHITE, 150); seg(fx + fw, fy, fx + fw, fy + fh, 1, WHITE, 150); }
-            if (hit(fx, fy, fw, fh, ID_THUMB + i) || drag_ == ID_THUMB + i) {
+            const int eid = ID_EDGE + i * 2; const bool body = hit(fx, fy, fw, fh, ID_THUMB + i), eL = hit(fx - 3, fy, 8, fh, eid) || drag_ == eid, eR = hit(fx + fw - 5, fy, 8, fh, eid + 1) || drag_ == eid + 1;
+            if (eL || eR) box((eL ? fx : fx + fw) - 2.5f, fy + fh * .2f, 5, fh * .6f, 2.5f, WHITE);
+            if (body || eL || eR || drag_ == ID_THUMB + i) {
                 seg(fx, fy, fx + fw, fy, 2, g_accent); seg(fx, fy + fh, fx + fw, fy + fh, 2, g_accent); seg(fx, fy, fx, fy + fh, 2, g_accent); seg(fx + fw, fy, fx + fw, fy + fh, 2, g_accent);
-                wchar_t b[64]; _snwprintf(b, 64, L"%ls  %d%%", info(i).name, place(i).size); const float tw = wide(LABEL, b) + 20, ty = fy > sy_ + 26 ? fy - 25 : fy + fh + 3;
-                box(fx, ty, tw, 22, 3, g_accent); text(fx + 10, ty, tw, 21, LABEL, SIDEBAR, b);
+                tag = i; tagX = fx; tagY = fy > sy_ + 26 ? fy - 25 : fy + fh + 3;
             }
+        }
+        if (tag >= 0) {
+            wchar_t b[64]; _snwprintf(b, 64, place(tag).wide > 100 ? L"%ls  %d%%  szer. %d%%" : L"%ls  %d%%", info(tag).name, place(tag).size, place(tag).wide); b[63] = 0;
+            const float tw = wide(LABEL, b) + 20; tagX = max(sx_, min(tagX, sx_ + sw_ - tw));
+            box(tagX, tagY, tw, 22, 3, g_accent); text(tagX + 10, tagY, tw, 21, LABEL, SIDEBAR, b);
         }
         float x = button(L, H - 60, L"USTAW NA PRAWDZIWYM EKRANIE", ID_EDIT, true, 0, 2);
         x = button(x, H - 60, L"DOMYŚLNY UKŁAD", ID_RESET, false, 0, 11); x += 14;
@@ -674,7 +686,7 @@ private:
             box(x + 4, 394, 36, 36, 4, ACCENT[i]);
         }
         card(L, 462, CW, 112, L"SKRÓTY KLAWISZOWE", 6);
-        text(L + 18, 514, CW, 24, BODY, WHITE, L"Ctrl+Shift+F9: ustawianie overlayów na ekranie, kółko zmienia rozmiar");
+        text(L + 18, 514, CW, 24, BODY, WHITE, L"Ctrl+Shift+F9: ustawianie overlayów na ekranie. Kółko zmienia rozmiar, boczna krawędź szerokość, Esc kończy");
         text(L + 18, 540, CW, 24, BODY, WHITE, L"Ctrl+Shift+F10: przytrzymaj i mów, krótkie kliknięcie to komentarz albo żart");
         float x = button(L, 590, L"SPRAWDŹ AKTUALIZACJE", ID_UPDATE, false, 0, 11); x = button(x, 590, L"OTWÓRZ FOLDER", ID_FOLDER); button(x, 590, L"WYŁĄCZ OVERLAY", ID_EXIT);
         text(L, 642, CW, 40, SMALL, DIM, L"Zamknięcie okna krzyżykiem nie wyłącza overlaya: zostaje przy zegarze. Kliknij tam ikonę, żeby tu wrócić.");
@@ -717,10 +729,13 @@ private:
     }
     int at(int mx, int my) const { for (size_t i = hits_.size(); i--;) { const Hit& h = hits_[i]; if (mx >= h.x * k_ && mx < (h.x + h.w) * k_ && my >= h.y * k_ && my < (h.y + h.h) * k_) return h.id; } return 0; }
     void slide(int mx, int my) {
+        if (drag_ >= ID_EDGE) {  // rozciaganie za krawedz miniatury
+            stretchPanel((drag_ - ID_EDGE) / 2, !((drag_ - ID_EDGE) & 1), grabW_, grabP_, (int)((mx - grabX_) / mini_)); redraw(); return;
+        }
         if (drag_ >= ID_THUMB) {  // przesuwanie na miniaturze ekranu, skok co 5 pikseli
             const int i = drag_ - ID_THUMB; Place& p = place(i);
             p.x = (int)std::floor(((mx - grabX_) - X(sx_)) / mini_ / 5 + .5) * 5; p.y = (int)std::floor(((my - grabY_) - X(sy_)) / mini_ / 5 + .5) * 5;
-            p.x = (int)clampd(p.x, -DEFS[i].w * panelScale(i) / 2, GetSystemMetrics(SM_CXSCREEN) - DEFS[i].w * panelScale(i) / 2); p.y = (int)clampd(p.y, 0, GetSystemMetrics(SM_CYSCREEN) - 30);
+            p.x = (int)clampd(p.x, -panelW(i) * panelScale(i) / 2, GetSystemMetrics(SM_CXSCREEN) - panelW(i) * panelScale(i) / 2); p.y = (int)clampd(p.y, 0, GetSystemMetrics(SM_CYSCREEN) - 30);
             const SIZE s = panelSize(i); const RECT m{0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)};
             guideX_ = snap(p.x, false, m, s, (int)(7 / mini_)); guideY_ = snap(p.y, true, m, s, (int)(7 / mini_));
             redraw(); return;
@@ -729,6 +744,7 @@ private:
             const double f = clampd((mx / k_ - h.x - 10) / (h.w - 20), 0, 1);
             if (drag_ == ID_SLIDE) g_voice.volume = (int)(f * 100 + .5);
             else if (drag_ == ID_SLIDE + 1) { g_opacity = (int)(f * 100 + .5); for (auto& p : g_panel) p.stale = true; }
+            else if (drag_ == ID_SLIDE + 3) place(pick_).wide = 100 + (int)(f * (WIDE_MAX - 100) / 5 + .5) * 5;
             else place(pick_).size = 50 + (int)(f * 30 + .5) * 5;
             break;
         }
@@ -737,7 +753,8 @@ private:
     void drop() {
         const int id = drag_; drag_ = 0; guideX_ = guideY_ = -1;
         if (id == ID_SLIDE) g_voice.say(L"Radio działa. Słyszę cię dobrze.", false, g_main, WM_VOICE);
-        else if (id == ID_SLIDE + 2) applySize(pick_);
+        else if (id == ID_SLIDE + 2 || id == ID_SLIDE + 3) applySize(pick_);
+        else if (id >= ID_EDGE) applySize((id - ID_EDGE) / 2);
         else if (id >= ID_THUMB) applySize(id - ID_THUMB);
         saveSettings(); redraw();
     }
@@ -754,6 +771,7 @@ private:
             case WM_DPICHANGED: dpi_ = LOWORD(w); fit(false); InvalidateRect(h, nullptr, FALSE); return 0;
             case WM_NCHITTEST: { POINT p{mx, my}; ScreenToClient(h, &p); return p.y < X(BAR) && !at(p.x, p.y) ? HTCAPTION : HTCLIENT; }
             case WM_MOUSEMOVE: {
+                if (drag_ && !(w & MK_LBUTTON)) { drop(); ReleaseCapture(); }
                 if (drag_) { slide(mx, my); return 0; }
                 if (!tracking_) { TRACKMOUSEEVENT t{sizeof t, TME_LEAVE, h, 0}; tracking_ = TrackMouseEvent(&t) != 0; }
                 const int id = at(mx, my); if (id != hover_) { hover_ = id; redraw(); }
@@ -765,11 +783,12 @@ private:
                 if (page_ == PLACE && id >= ID_THUMB && id < ID_THUMB + P_MENU) { Place& q = place(id - ID_THUMB); q.size = (int)clampd(q.size + (GET_WHEEL_DELTA_WPARAM(w) > 0 ? 5 : -5), 50, 200); applySize(id - ID_THUMB); saveSettings(); redraw(); }
                 return 0;
             }
-            case WM_SETCURSOR: if (LOWORD(l) == HTCLIENT && (HWND)w == h) { SetCursor(LoadCursorW(nullptr, hover_ >= ID_THUMB && hover_ < ID_THUMB + P_MENU ? IDC_SIZEALL : hover_ && (hover_ < ID_LAPS || hover_ >= ID_LAPS + 90) ? IDC_HAND : IDC_ARROW)); return TRUE; } break;
+            case WM_SETCURSOR: if (LOWORD(l) == HTCLIENT && (HWND)w == h) { SetCursor(LoadCursorW(nullptr, hover_ >= ID_EDGE ? IDC_SIZEWE : hover_ >= ID_THUMB && hover_ < ID_THUMB + P_MENU ? IDC_SIZEALL : hover_ && (hover_ < ID_LAPS || hover_ >= ID_LAPS + 90) ? IDC_HAND : IDC_ARROW)); return TRUE; } break;
             case WM_LBUTTONDOWN: {
                 const int id = at(mx, my);
                 if (id == ID_LAPS + 90) ShowWindow(h, SW_MINIMIZE);
                 else if (id == ID_LAPS + 91) hide();
+                else if (id >= ID_EDGE) { const int q = (id - ID_EDGE) / 2; pick_ = q; drag_ = id; grabX_ = mx; grabP_ = place(q).x; grabW_ = ::px(panelW(q), panelScale(q)); SetCapture(h); redraw(); }
                 else if (id >= ID_LAPS) {}
                 else if (id >= ID_THUMB) { const Place& p = place(id - ID_THUMB); drag_ = id; pick_ = id - ID_THUMB; grabX_ = mx - X(sx_) - (int)(p.x * mini_); grabY_ = my - X(sy_) - (int)(p.y * mini_); SetCapture(h); redraw(); }
                 else if (id >= ID_PICK) { pick_ = id - ID_PICK; redraw(); }

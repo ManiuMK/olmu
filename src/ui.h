@@ -27,6 +27,7 @@ struct Op {
     BYTE a, a2, font, pad;
     UINT align;
     int version;
+    float ax;                 // >0: czesc rysunku, ktorego nie wolno rozciagac; przesuwa sie razem z tym punktem
     const PathData* path;
     wchar_t text[28];
 };
@@ -36,13 +37,14 @@ struct Scene {
     float w, h;  // rzeczywisty rozmiar tresci; reszta okna jest pusta
     int n;
     bool bare;   // bez tla panelu
+    float keep;  // ax dla kolejnych ksztaltow
     Op op[MAX];
 
-    void reset(float width, float height) { n = 0; w = width; h = height; bare = false; }
+    void reset(float width, float height) { n = 0; w = width; h = height; bare = false; keep = 0; }
     Op& next(Op::Kind k, float x, float y, float ww, float hh, COLORREF c) {
         Op& o = op[n < MAX ? n++ : MAX - 1];
         memset(&o, 0, sizeof o);  // takze dopelnienie: sceny porownujemy memcmp
-        o.kind = k; o.x = x; o.y = y; o.w = ww; o.h = hh; o.c = o.c2 = c; o.a = o.a2 = 255;
+        o.kind = k; o.x = x; o.y = y; o.w = ww; o.h = hh; o.c = o.c2 = c; o.a = o.a2 = 255; o.ax = keep;
         return o;
     }
     void rect(float x, float y, float ww, float hh, COLORREF c, float r = 0, int a = 255) {
@@ -68,20 +70,34 @@ struct Scene {
     static constexpr float HEAD = 32;  // tu zaczyna sie tresc pod nazwa panelu
     void title(const wchar_t* t) { text(14, 7, w - 28, 20, F_HEAD, A_LEFT, RGB(168, 174, 186), L"%ls", t); }
     void chip(float x, float y, float ww, float hh, COLORREF c, COLORREF ink, Font f, const wchar_t* t) { rect(x, y, ww, hh, c, 4); text(x, y, ww, hh, f, A_CENTER, ink, L"%ls", t); }
-    void bolt(float x, float y, COLORREF c) { line(x + 3, y, x, y + 5.2f, 1.7f, c); line(x, y + 5.2f, x + 4, y + 4.8f, 1.5f, c); line(x + 4, y + 4.8f, x + 1, y + 10, 1.7f, c); }
-    void shift(float dx, float dy) { for (int i = 0; i < n; i++) { Op& o = op[i]; o.x += dx; o.y += dy; if (o.kind == Op::LINE_) { o.w += dx; o.h += dy; } } }
+    void bolt(float x, float y, COLORREF c) { const float was = keep; if (!keep) keep = x + 2; line(x + 3, y, x, y + 5.2f, 1.7f, c); line(x, y + 5.2f, x + 4, y + 4.8f, 1.5f, c); line(x + 4, y + 4.8f, x + 1, y + 10, 1.7f, c); keep = was; }
+    // Rozciaga panel na boki: rosna odstepy i paski, a litery i rysunki zostaja takie same.
+    void stretch(float f) {
+        if (f == 1) return;
+        for (int i = 0; i < n; i++) {
+            Op& o = op[i];
+            if (o.ax > 0) { const float dx = o.ax * (f - 1); o.x += dx; if (o.kind == Op::LINE_) o.w += dx; }
+            else if (o.kind == Op::LINE_) { const bool point = o.x == o.w; o.x *= f; o.w = point ? o.x : o.w * f; }
+            else if (o.kind == Op::PATH_) o.w = f;
+            else { o.x *= f; o.w *= f; }
+        }
+        w *= f;
+    }
+    void shift(float dx, float dy) { for (int i = 0; i < n; i++) { Op& o = op[i]; o.x += dx; o.y += dy; if (o.ax > 0) o.ax += dx; if (o.kind == Op::LINE_) { o.w += dx; o.h += dy; } } }
     void append(const Scene& o) { for (int i = 0; i < o.n && n < MAX; i++) op[n++] = o.op[i]; }
     void label(float x, float y, float ww, UINT al, const wchar_t* t) { text(x, y, ww, 14, F_TITLE, al, DIM, L"%ls", t); }
     void arrow(float x, float y, bool up, COLORREF c) {  // zysk lub strata pozycji
-        const float a = up ? 2.4f : -2.4f;
-        line(x - 3.2f, y + a, x, y - a, 2, c); line(x, y - a, x + 3.2f, y + a, 2, c);
+        const float a = up ? 2.4f : -2.4f, was = keep; if (!keep) keep = x;
+        line(x - 3.2f, y + a, x, y - a, 2, c); line(x, y - a, x + 3.2f, y + a, 2, c); keep = was;
     }
     // Ikona silnika (jak kontrolka w aucie), 28x20 przy k = 1.
     void engine(float x, float y, float k, float th, COLORREF c) {
         static const float P[][2] = {{6, 6}, {18, 6}, {21, 9}, {24, 9}, {24, 7}, {27, 7}, {27, 17}, {24, 17}, {24, 15}, {22, 15}, {19, 19}, {10, 19}, {7, 16}, {5, 16}, {5, 9}, {6, 6}};
+        const float was = keep; if (!keep) keep = x + 14 * k;
         for (size_t i = 1; i < sizeof P / sizeof *P; i++) line(x + P[i - 1][0] * k, y + P[i - 1][1] * k, x + P[i][0] * k, y + P[i][1] * k, th, c);
         line(x + 8 * k, y + 2 * k, x + 16 * k, y + 2 * k, th, c); line(x + 12 * k, y + 2 * k, x + 12 * k, y + 6 * k, th, c);   // korek
         line(x + 1 * k, y + 8 * k, x + 1 * k, y + 16 * k, th, c); line(x + 1 * k, y + 12 * k, x + 5 * k, y + 12 * k, th, c);  // wlot
+        keep = was;
     }
     // Opona w pierscieniu w kolorze mieszanki.
     void tyre(float cx, float cy, int comp) {
@@ -107,9 +123,10 @@ struct Scene {
 
 class Canvas {
 public:
-    ~Canvas() { release(); }
+    ~Canvas() { release(true); }
     void resize(int w, int h, double k) {
-        release();
+        const bool fonts = !dc_ || k != k_;  // przy zmianie samej szerokosci czcionki zostaja
+        release(fonts);
         w_ = w; h_ = h; k_ = k;
         BITMAPINFO bi{};
         bi.bmiHeader.biSize = sizeof bi.bmiHeader;
@@ -120,6 +137,7 @@ public:
         cov_ = (BYTE*)HeapAlloc(GetProcessHeap(), 0, (size_t)w * h);
         old_ = SelectObject(dc_, bmp_);
         SetBkMode(dc_, TRANSPARENT);
+        if (!fonts) return;
         for (int i = 0; i < F_COUNT; i++)
             font_[i] = CreateFontW(-(int)(FONTS[i].size * k + 0.5), 0, 0, 0, FONTS[i].weight, 0, 0, 0, DEFAULT_CHARSET, 0, 0,
                                    ANTIALIASED_QUALITY, DEFAULT_PITCH, FONTS[i].face);
@@ -239,24 +257,26 @@ private:
         } else if (o.kind == Op::LINE_) {
             seg(o.x * k, o.y * k, o.w * k, o.h * k, o.r * k, conv(o.c), o.a);
         } else if (o.kind == Op::PATH_) {
-            const PathData& p = *o.path;
+            const PathData& p = *o.path; const float sx = (o.w > 0 ? o.w : 1) * k, dx = o.x * k;
             for (int i = 1; i < p.n; i++)
-                if (p.x[i] == p.x[i] && p.x[i - 1] == p.x[i - 1]) seg(p.x[i - 1] * k, p.y[i - 1] * k, p.x[i] * k, p.y[i] * k, o.r * k, conv(o.c), o.a);
+                if (p.x[i] == p.x[i] && p.x[i - 1] == p.x[i - 1]) seg(p.x[i - 1] * sx + dx, p.y[i - 1] * k, p.x[i] * sx + dx, p.y[i] * k, o.r * k, conv(o.c), o.a);
         }
     }
     void border(float R) {
         const float t = (float)(2 * k_);
         const DWORD c = conv(g_accent);
+        const float gh = std::fmin(34 * (float)k_, ch_ * .5f), gw = 5 * (float)k_;  // uchwyty do rozciagania
+        for (const float gx : {0.f, w_ - gw}) fill(gx, (ch_ - gh) / 2, gw, gh, gw / 2, c, c, 255, 255);
         for (int y = 0; y < ch_; y++) for (int x = 0; x < w_; x++) {
             if (x > R && x < w_ - R && y > t && y < ch_ - t) continue;
             const float d = -box(x + 0.5f, y + 0.5f, 0, 0, (float)w_, (float)ch_, R);
             if (d < t) put(x, y, c, 256);
         }
     }
-    void release() {
+    void release(bool fonts) {
         if (!dc_) return;
         SelectObject(dc_, GetStockObject(SYSTEM_FONT));
-        for (auto& f : font_) if (f) { DeleteObject(f); f = nullptr; }
+        if (fonts) for (auto& f : font_) if (f) { DeleteObject(f); f = nullptr; }
         SelectObject(dc_, old_); DeleteObject(bmp_); DeleteDC(dc_);
         if (cov_) HeapFree(GetProcessHeap(), 0, cov_);
         dc_ = nullptr; cov_ = nullptr; px_ = nullptr;

@@ -499,6 +499,7 @@ inline void buildMap(Scene& s, const Data& d) {
         }
         path.version = m.version;
     }
+    s.keep = 145;  // mapa zostaje na srodku, bez rozciagania
     if (m.filled < 2) { s.text(0, 86, 290, 50, F_TEXT, A_CENTER, DIM, L"Mapa pojawi się po okrążeniu"); return; }
     s.path(&path, 8, BLACK, 170);
     s.path(&path, 4, RGB(150, 155, 166));
@@ -562,6 +563,7 @@ inline void buildWeather(Scene& s, const Data& d) {
 inline void buildRadar(Scene& s, const Data& d) {
     s.reset(150, 190);
     const float cx = 75, cy = 95, m = 6.2f;  // piksele na metr
+    s.keep = cx;
     for (float r : {38.f, 76.f}) for (int i = 0; i < 24; i++) { const float a = i * 0.2618f, b = a + 0.16f; s.line(cx + r * std::cos(a) * .85f, cy + r * std::sin(a), cx + r * std::cos(b) * .85f, cy + r * std::sin(b), 1, WHITE, 26); }
     bool left = false, right = false;
     for (int i = 0; i < d.radar.n; i++) {
@@ -570,8 +572,10 @@ inline void buildRadar(Scene& s, const Data& d) {
         left |= besideOf(c) == 1; right |= besideOf(c) == 2;
         s.rect(cx + c.right * m - 6.5f, cy - c.ahead * m - 15, 13, 30, side ? RED : std::fabs(c.ahead) < 9 ? AMBER : RGB(196, 202, 214), 4);
     }
+    s.keep = 0;
     if (left) s.grad(4, 14, 34, 162, RED, 210, RED, 0, 5);
     if (right) s.grad(112, 14, 34, 162, RED, 0, RED, 210, 5);
+    s.keep = cx;
     s.rect(cx - 6.5f, cy - 15, 13, 30, WHITE, 4);
 }
 
@@ -591,6 +595,7 @@ inline void buildDamage(Scene& s, const Data& d) {
     const auto dent = [&](int k) { const int v = d.t.mDentSeverity[k]; return v > 1 ? RED : v ? AMBER : OKC; };
     const auto edge = [&](float x, float y, float x2, float y2, COLORREF c) { s.line(x, y, x2, y2, c == OKC ? 2.6f : 3.6f, c); };
     const float L = 34, R = 86, M = L + R;
+    s.keep = 60;
     for (int side = 0; side < 2; side++) {
         const auto X = [&](float x) { return side ? M - x : x; };
         const COLORREF f = dent(side ? 7 : 1), m = dent(side ? 6 : 2), r = dent(side ? 5 : 3);
@@ -609,6 +614,7 @@ inline void buildDamage(Scene& s, const Data& d) {
         const COLORREF c = state(d.rest.suspW[i] >= 0 ? d.rest.suspW[i] : 0); const float a = right ? 72.f : 48.f, b = right ? 65.f : 55.f;
         s.line(a, y + 9, b, y + 14.5f, c == OKC ? 2.2f : 3.2f, c); s.line(b, y + 14.5f, a, y + 20, c == OKC ? 2.2f : 3.2f, c);  // zawieszenie
     }
+    s.keep = 0;
     const auto row = [&](float y, const wchar_t* l, double x) {
         s.text(122, y, 70, 20, F_SMALL, A_LEFT, DIM, L"%ls", l);
         if (x < 0) s.text(166, y, 60, 20, F_TEXT, A_RIGHT, FAINT, L"–"); else s.text(166, y, 60, 20, F_TEXT, A_RIGHT, x > 0.005 ? state(x) : GREEN, L"%.0f%%", x * 100);
@@ -641,9 +647,10 @@ inline void buildPitOut(Scene& s, const Data& d) {
 
 // ---------- podpowiedz w trybie ustawiania ----------
 inline void buildHint(Scene& s, const Data& d) {
-    s.reset(500, 116);
+    s.reset(500, 138);
     s.text(10, 8, 480, 24, F_HEAD, A_CENTER, DIM, L"USTAWIASZ UKŁAD");
     s.chip(165, 34, 170, 26, g_me, WHITE, F_NUM, d.layoutName);
-    s.text(10, 68, 250, 18, F_SMALL, A_RIGHT, DIM, L"przeciągnij = przesuń  ·  "); s.text(260, 68, 230, 18, F_SMALL, A_LEFT, DIM, L" kółko = rozmiar");
-    s.text(10, 89, 250, 18, F_SMALL, A_RIGHT, DIM, L"prawy przycisk = menu  ·  "); s.text(260, 89, 230, 18, F_SMALL, A_LEFT, WHITE, L" Ctrl+Shift+F9 = gotowe");
+    s.text(10, 68, 250, 18, F_SMALL, A_RIGHT, DIM, L"przeciągnij = przesuń  ·  "); s.text(260, 68, 230, 18, F_SMALL, A_LEFT, DIM, L" bok = rozciągnij");
+    s.text(10, 88, 250, 18, F_SMALL, A_RIGHT, DIM, L"kółko = rozmiar  ·  "); s.text(260, 88, 230, 18, F_SMALL, A_LEFT, DIM, L" prawy przycisk = menu");
+    s.text(10, 110, 480, 20, F_TEXT, A_CENTER, WHITE, L"Esc = gotowe");
 }

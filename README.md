@@ -18,8 +18,8 @@ i gdy sam włączysz „Żywe AI”.
    *Więcej informacji -> Uruchom mimo to*. Dodatki, czyli głos AI (130 MB) i rozumienie mowy (470 MB), pobierze sam;
    można je też dodać później z menu overlaya.
 3. Otworzy się **launcher**. Strona `Start` pokazuje, co jest gotowe, a czego brakuje, i uruchamia grę.
-4. `Ustaw panele na ekranie` (albo **Ctrl+Shift+F9**): przeciągaj panele myszą, **kółkiem nad panelem** zmieniaj jego rozmiar.
-   Ctrl+Shift+F9 zatwierdza.
+4. `Ustaw panele na ekranie` (albo **Ctrl+Shift+F9**): przeciągaj panele myszą, **kółkiem nad panelem** zmieniaj jego rozmiar,
+   a za lewą lub prawą krawędź rozciągaj go na boki. Tło jest wtedy zablokowane. **Esc** zatwierdza.
 
 ![Launcher](docs/launcher.png)
 
