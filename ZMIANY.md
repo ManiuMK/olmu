@@ -1,5 +1,9 @@
 # Zmiany
 
+## 2.4.1
+
+- Przełącznik zmiany układu z sesją nazywa się teraz `AUTO`. Napisy w launcherze nie są już ucinane.
+
 ## 2.4.0
 
 - Zamiast napisu „Silnik” jest ikona, w uszkodzeniach i na desce: zielona = działa, czerwona = przegrzany.

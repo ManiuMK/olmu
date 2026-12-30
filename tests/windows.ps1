@@ -37,6 +37,20 @@ $null = [W.U]::PostMessage([W.U]::FindWindow('LMUOverlayLauncher', 'LMU Overlay'
 if (Launcher) { throw 'launcher sie nie zamknal' }
 Start-Process $exe; Start-Sleep 2
 if (-not (Launcher)) { throw 'drugie uruchomienie nie pokazalo launchera' }
+# Czy obie funkcje Windows tak samo mierza napis z odstepami miedzy literami? (tylko do wgladu)
+Add-Type -TypeDefinition @'
+using System; using System.Runtime.InteropServices;
+public static class Miara {
+    [StructLayout(LayoutKind.Sequential)] public struct R { public int l, t, r, b; } [StructLayout(LayoutKind.Sequential)] public struct S { public int x, y; }
+    [DllImport("gdi32.dll")] static extern IntPtr CreateCompatibleDC(IntPtr h); [DllImport("gdi32.dll")] static extern IntPtr SelectObject(IntPtr d, IntPtr o); [DllImport("gdi32.dll")] static extern int SetTextCharacterExtra(IntPtr d, int n);
+    [DllImport("gdi32.dll", CharSet = CharSet.Unicode)] static extern IntPtr CreateFontW(int h, int w, int e, int o, int g, int i, int u, int s, int c, int a, int b, int q, int p, string f);
+    [DllImport("gdi32.dll", CharSet = CharSet.Unicode)] static extern bool GetTextExtentPoint32W(IntPtr d, string s, int n, out S z); [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int DrawTextW(IntPtr d, string s, int n, ref R r, int f);
+    public static string Test(string t, int extra) {
+        IntPtr d = CreateCompatibleDC(IntPtr.Zero); SelectObject(d, CreateFontW(-16, 0, 0, 0, 600, 0, 0, 0, 1, 4, 0, 4, 0, "Segoe UI")); SetTextCharacterExtra(d, extra);
+        S z; GetTextExtentPoint32W(d, t, t.Length, out z); R r = new R(); DrawTextW(d, t, -1, ref r, 0x20 | 0x400 | 0x800); return "miara odstep=" + extra + ": GetTextExtent " + z.x + ", DrawText " + r.r; } }
+'@
+0..2 | ForEach-Object { Write-Host ([Miara]::Test("ZMIENIAJ SAM Z SESJ" + [char]0x104, $_)) }
+
 # Aktualizacja przy wlaczonym overlayu: instalator ma go zamknac, podmienic i uruchomic ponownie.
 $stary = (Dziala).Id
 Uruchom .\LMU-Overlay-Setup.exe '/S /UPDATE' 90; Start-Sleep 5
