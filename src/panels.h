@@ -169,12 +169,15 @@ inline void buildLift(Scene& s, const Data& d) {
 }
 
 // ---------- klasyfikacja ----------
+inline int g_own = 0, g_others = OTHERS_MAX, g_side = REL_SIDE;  // ilu kierowcow pokazac; ustawia buildPanel()
 inline void buildStandings(Scene& s, const Data& d) {
     const View& v = d.v;
     s.reset(600, 30);
     float y = 8; int zebra = 0; wchar_t b[16], name[24];
-    for (int i = 0; i < v.standN; i++) {
-        const StandRow& r = v.stand[i];
+    int pick[STAND_MAX]; const int rows = standPick(v, g_own, g_others, pick);
+    for (int i = 0; i < rows; i++) {
+        const StandRow& r = v.stand[pick[i]];
+        if (y + 33 > 720) break;  // wysokosc okna
         if (r.header) {
             const ClassLook look = classLook(r.car->mVehicleClass);
             if (i) y += 5;
@@ -202,7 +205,7 @@ inline void buildStandings(Scene& s, const Data& d) {
         const double t = v.race ? c.mLastLapTime : c.mBestLapTime;
         lapText(b, t);
         const bool pb = v.race && t > 0 && t <= c.mBestLapTime + 5e-4, top = r.classBest && t > 0 && (pb || !v.race);
-        if (top || pb) s.chip(395, y + 3.5f, 74, 18, top ? PURPLE : GREEN, WHITE, F_TEXT, b);
+        if (top || pb) s.chip(t < 600 ? 399.f : 395.f, y + 3.5f, t < 600 ? 68.f : 74.f, 18, top ? PURPLE : GREEN, WHITE, F_TEXT, b);
         else s.text(396, y, 72, 25, F_SMALL, A_CENTER, t <= 0 ? FAINT : me ? WHITE : DIM, L"%ls", b);
         const COLORREF ink = out ? FAINT : WHITE;
         if (r.classPlace == 1) s.text(468, y, 60, 25, F_SMALL, A_RIGHT, me ? WHITE : DIM, L"lider");
@@ -218,10 +221,10 @@ inline void buildStandings(Scene& s, const Data& d) {
 // ---------- auta w poblizu ----------
 inline void buildRelative(Scene& s, const Data& d) {
     const View& v = d.v;
-    s.reset(440, REL_SIDE * 2 * 27 + 27 + 14);
+    s.reset(440, g_side * 2 * 27 + 27 + 14);
     wchar_t name[24];
-    for (int i = 0; i < REL_SIDE * 2 + 1; i++) {
-        const RelRow& r = v.rel[i];
+    for (int i = 0; i < g_side * 2 + 1; i++) {
+        const RelRow& r = v.rel[REL_SIDE - g_side + i];
         const float y = 7 + i * 27.f;
         if (!r.used) continue;
         const LMUVehicleScoring& c = *r.car; const CarX& x = carX(d, &c);

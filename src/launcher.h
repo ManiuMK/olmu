@@ -402,8 +402,8 @@ private:
         text(x, y, w, 31, LABEL, on ? SIDEBAR : WHITE, t, DT_SINGLELINE | DT_VCENTER | DT_CENTER);
         return x + w + 6;
     }
-    void slider(float x, float y, float w, const wchar_t* t, int value, int lo, int hi, int id, float lab = 200) {
-        wchar_t b[8]; _snwprintf(b, 8, L"%d%%", value);
+    void slider(float x, float y, float w, const wchar_t* t, int value, int lo, int hi, int id, float lab = 200, const wchar_t* shown = L"%d%%") {
+        wchar_t b[16]; _snwprintf(b, 16, shown, value); b[15] = 0;
         text(x, y, lab, 32, BODY, WHITE, t); text(x + w - 56, y, 56, 32, BODY, DIM, b, DT_SINGLELINE | DT_VCENTER | DT_RIGHT);
         const float sx = x + lab + 10, sw = w - lab - 84, at = sx + sw * (value - lo) / (hi - lo);
         const bool on = hit(sx - 10, y, sw + 20, 32, id) || drag_ == id;
@@ -537,7 +537,7 @@ private:
                                  {P_COMBO, 18, L"Deska z oponami", L"Deska i opony w jednym, zamiast dwóch osobnych."},
                                  {P_INPUT, 36, L"Telemetria", L"Wykres pedałów i kierownicy razem z inputami."}, {P_TRACE, 36, L"Wykres", L"Przebieg gazu, hamulca i kierownicy z ostatnich sekund."},
                                  {P_BARS, 37, L"Inputy", L"Sprzęgło, hamulec i gaz w procentach oraz skręt kierownicy."}, {P_LIFT, 17, L"Pasek LIFT", L"Odlicza metry do puszczenia gazu. Widać go tylko, gdy oszczędzanie skreśla postój."}};
-        static const Info B[] = {{P_SESSION, 8, L"Sesja", L"Czas do końca, pozycja w klasie i ogólnie, okrążenie, limity toru i godzina."}, {P_STAND, 10, L"Klasyfikacja", L"Wszystkie klasy: awans od startu, opony, energia, czasy, strata i odstęp."}, {P_REL, 19, L"Auta w pobliżu", L"Kto jest przed i za Tobą, z oponami, energią, karami i odstępem."},
+        static const Info B[] = {{P_SESSION, 8, L"Sesja", L"Czas do końca, pozycja w klasie i ogólnie, okrążenie, limity toru i godzina."}, {P_STAND, 10, L"Klasyfikacja", L"Wszystkie klasy: awans od startu, opony, energia, czasy, strata i odstęp."}, {P_REL, 19, L"Auta w pobliżu", L"Kto jest przed i za tobą, z oponami, energią, karami i odstępem."},
                                  {P_RADAR, 21, L"Radar", L"Auta tuż obok, widziane z góry. Pojawia się, gdy ktoś jest blisko."}, {P_PITOUT, 7, L"Po postoju", L"Na której pozycji i między kim wyjedziesz, gdybyś teraz zjechał do boksu."}};
         static const Info C[] = {{P_FUEL, 9, L"Paliwo i energia", L"Zużycie, zasięg, ile dolać do mety i ile oszczędzić na okrążenie więcej."}, {P_STRAT, 7, L"Strategia", L"Kiedy zjechać, co ustawić w boksie, fuel ratio i cel oszczędzania."},
                                  {P_TYRES, 18, L"Opony", L"Temperatury, zużycie, stan na mecie, ciśnienie, hamulce."}, {P_DAMAGE, 16, L"Uszkodzenia", L"Wgniecenia, aerodynamika i zawieszenie. Widać je dopiero, gdy są."}};
@@ -580,7 +580,7 @@ private:
             y += 3;
         }
         // Podglad: prawdziwy panel z przykladowymi danymi.
-        const Info& c = info(pick_); const float px = L + lw + 12, pw = CW - lw - 12, ph = 340;
+        const Info& c = info(pick_); const float px = L + lw + 12, pw = CW - lw - 12; const int more = pick_ == P_STAND ? 2 : pick_ == P_REL ? 1 : 0; const float ph = 340 - more * 32.f;
         box(px, y0, pw, ph, 4, SIDEBAR, 235);
         for (int i = 1; i < 24; i++) box(px + i * pw / 24, y0, 1, ph, 0, WHITE, 7);
         for (int i = 1; i < 13; i++) box(px, y0 + i * ph / 13, pw, 1, 0, WHITE, 7);
@@ -600,8 +600,14 @@ private:
         slider(px + 18, by + 74, pw - 36, L"Rozmiar tego overlaya", place(pick_).size, 50, 200, ID_SLIDE + 2);
         slider(px + 18, by + 106, pw - 36, L"Szerokość", place(pick_).wide, 100, WIDE_MAX, ID_SLIDE + 3);
         slider(px + 18, by + 138, pw - 36, L"Krycie tła, wszystkie", g_opacity, 0, 100, ID_SLIDE + 1);
-        float x = button(px + 18, by + 180, L"USTAW NA EKRANIE", ID_NAV + PLACE, true, 0, 2);
-        button(x, by + 180, L"SKOPIUJ ZESTAW DO INNYCH SESJI", ID_COPY);
+        const Place& pp = place(pick_);
+        if (pick_ == P_STAND) {
+            slider(px + 18, by + 170, pw - 36, L"Kierowcy z twojej klasy", pp.rows ? pp.rows : 9, 1, OWN_MAX, ID_SLIDE + 4, 200, pp.rows ? L"%d" : L"auto");
+            slider(px + 18, by + 202, pw - 36, L"Kierowcy z innych klas", pp.others, 0, OTHERS_MAX, ID_SLIDE + 5, 200, pp.others ? L"po %d" : L"ukryte");
+        } else if (pick_ == P_REL) slider(px + 18, by + 170, pw - 36, L"Auta przed i za tobą", pp.rows, 1, REL_SIDE, ID_SLIDE + 6, 200, L"po %d");
+        const float yb = by + 180 + more * 32.f;
+        float x = button(px + 18, yb, L"USTAW NA EKRANIE", ID_NAV + PLACE, true, 0, 2);
+        button(x, yb, L"SKOPIUJ ZESTAW DO INNYCH SESJI", ID_COPY);
     }
 
     // ---- uklad ekranu ----
@@ -836,6 +842,9 @@ private:
             const double f = clampd((mx / k_ - h.x - 10) / (h.w - 20), 0, 1);
             if (drag_ == ID_SLIDE) g_voice.volume = (int)(f * 100 + .5);
             else if (drag_ == ID_SLIDE + 1) { g_opacity = (int)(f * 100 + .5); for (auto& p : g_panel) p.stale = true; }
+            else if (drag_ == ID_SLIDE + 4) { place(P_STAND).rows = 1 + (int)(f * (OWN_MAX - 1) + .5); g_panel[P_STAND].stale = true; }
+            else if (drag_ == ID_SLIDE + 5) { place(P_STAND).others = (int)(f * OTHERS_MAX + .5); g_panel[P_STAND].stale = true; }
+            else if (drag_ == ID_SLIDE + 6) { place(P_REL).rows = 1 + (int)(f * (REL_SIDE - 1) + .5); g_panel[P_REL].stale = true; }
             else if (drag_ == ID_SLIDE + 3) place(pick_).wide = 100 + (int)(f * (WIDE_MAX - 100) / 5 + .5) * 5;
             else place(pick_).size = 50 + (int)(f * 30 + .5) * 5;
             break;

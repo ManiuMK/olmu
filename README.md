@@ -43,8 +43,8 @@ do `%LOCALAPPDATA%\Programs\LMU Overlay`.
 | Sesja | czas do końca, pozycja w klasie i ogólnie, okrążenie, limity toru, godzina w grze |
 | Delta i flagi | różnica do najlepszego okrążenia, **przewidywany** czas, flagi i kary |
 | Pasek LIFT | tylko gdy oszczędzanie skreśla cały postój: ile metrów wcześniej puścić gaz, odliczanie, `LIFT!`, `TOCZ SIĘ` |
-| Klasyfikacja | wszystkie klasy, twoja szerzej: marka, kary i boks, awans od startu, mieszanka opon, energia, ostatni czas, strata do lidera klasy, odstęp do auta przed |
-| Auta w pobliżu | 3 przed i 3 za tobą na torze, z oponami i energią; czerwone = okrążenie przed tobą, niebieskie = dublowane, żółte pole = poniżej 1 s |
+| Klasyfikacja | wszystkie klasy, twoja szerzej: marka, kary i boks, awans od startu, mieszanka opon, energia, ostatni czas, strata do lidera klasy, odstęp do auta przed; można wybrać, ilu kierowców pokazać z twojej klasy i z innych |
+| Auta w pobliżu | do 3 przed i 3 za tobą na torze (do wyboru), z oponami i energią; czerwone = okrążenie przed tobą, niebieskie = dublowane, żółte pole = poniżej 1 s |
 | Deska | bieg, prędkość, obroty, kontrolki (świecą, gdy coś działa), energia, bateria, TC, ABS, balans, mapa, stabilizatory |
 | Deska z oponami | deska i opony na jednym tle; domyślnie wyłączona, po włączeniu zastępuje te dwa osobne panele |
 | Telemetria | wykres gazu, hamulca i kierownicy razem z inputami; żółty hamulec = działa ABS. Przycisk `Rozdziel` robi z niej dwa panele: wykres oraz inputy z procentami i skrętem kierownicy |

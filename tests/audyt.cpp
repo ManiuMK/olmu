@@ -66,6 +66,7 @@ int wmain() {
     makeDemo(g_demo); g_demo.layoutName = L"KWALIFIKACJE";
     for (int tryb = 0; tryb < 8; tryb++) {
         makeDemo(d); d.layoutName = L"KWALIFIKACJE"; g_rawTyres = tryb == 4;
+        g_own = tryb == 1 ? OWN_MAX : tryb == 3 ? 3 : tryb == 4 ? 1 : 0; g_others = tryb == 3 ? 1 : tryb == 4 ? 0 : OTHERS_MAX; g_side = tryb == 3 ? 1 : tryb == 4 ? 2 : REL_SIDE;
         if (tryb & 1) skrajne(d);
         if (tryb == 2) { d.v.race = false; d.v.st.ok = false; d.v.out.ok = false; d.info.mSession = 5; d.v.canFinishCalc = false; d.v.hasVe = false; d.v.timeLeft = -1; d.v.maxLaps = 60; d.t.mElectricBoostMotorState = 0; d.engine = ENG_OFF; d.v.hasDelta = false; }
         if (tryb == 3) { d.v.fcy = false; d.v.penalties = 2; d.v.st.pitIn = 0; d.engine = ENG_DEAD; d.v.hasVe = false; d.t.mGear = -1; d.cue = {CUE_COAST, 0}; d.v.timeLeft = -1; d.v.maxLaps = 388; }
@@ -91,7 +92,7 @@ int wmain() {
     static const char* const S[] = {"pulpit", "overlaye", "uklad", "rozmowa", "glos", "ai", "ustawienia"};
     for (int w = 0; w < 4; w++) {
         if (w == 1) { g_profiles.active = L"Wyscigi dlugodystansowe WWW"; g_updateFound = true; g_aiError = "You've hit your usage limit. Resets 5pm."; g_btn.device = 2; g_btn.button = 28; g_launcher.plan = 0; g_live = true; g_haveView = true; g_data = d; skrajne(d); g_data.v = d.v; for (int i = 0; i < 12; i++) g_laps.push_back({380 + i, 758.8 + i % 3, i != 4}); }
-        if (w == 2) { g_aiModel = 2; g_live = false; g_rawTyres = true; place(P_INPUT).split = true; }
+        if (w == 2) { g_aiModel = 2; g_live = false; g_rawTyres = true; place(P_INPUT).split = true; place(P_STAND).rows = 5; place(P_STAND).others = 0; place(P_REL).rows = 1; }
         if (w == 3) { g_aiModel = 0; g_aiOffByUser = true; g_aiMode = AI_OFF; g_joker.level = 0; }
         for (int p = 0; p < Launcher::PAGES; p++) { g_launcher.open(p); strona((std::string(S[p]) + " wariant" + std::to_string(w)).c_str()); }
         g_launcher.open(Launcher::OVER);

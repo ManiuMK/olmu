@@ -164,10 +164,17 @@ int main() {
         s->count = 20; s->info.mLapDist = L; s->info.mSession = 10;
         for (int i = 0; i < 20; i++) { auto& c = s->veh[i]; c.mID = i; c.mPlace = 20 - i; strcpy(c.mVehicleClass, c.mPlace <= 5 ? "Hyper" : "GT3"); c.mTimeBehindLeader = c.mPlace * 2; c.mIsPlayer = c.mPlace == 17; }
         lg->update(*s, v);
-        NEAR(v.standN, 1 + 3 + 1 + 9, 0); NEAR(v.stand[0].header, 1, 0); NEAR(v.stand[0].count, 5, 0); NEAR(v.stand[4].count, 15, 0);
+        NEAR(v.standN, 1 + 3 + 1 + 14, 0); NEAR(v.stand[0].header, 1, 0); NEAR(v.stand[0].count, 5, 0); NEAR(v.stand[4].count, 15, 0);
         int me = -1; for (int i = 0; i < v.standN; i++) if (v.stand[i].player) me = i;
         NEAR(v.stand[me].classPlace, 12, 0); NEAR(v.stand[me].gap, 22, 1e-9); NEAR(v.stand[me - 1].classPlace, 11, 0);
         NEAR(v.stand[5].classPlace, 1, 0); NEAR(v.stand[7].classPlace, 3, 0); NEAR(v.rel[REL_SIDE].classPlace, 12, 0);
+        // Mniej kierowcow: ktore miejsca zostaja w naszej klasie (minus = inna klasa).
+        const auto shown = [&](int own, int others) { int p[STAND_MAX]; const int n = standPick(v, own, others, p); std::string r; int k = 0; for (int i = 0; i < n; i++) { const StandRow& q = v.stand[p[i]]; if (q.header) { k++; r += "|"; } else r += std::to_string(q.classPlace) + (q.player ? "* " : " "); } return r; };
+        const auto same = [&](const std::string& a, const char* b) { if (a != b) printf("tabela: [%s], mialo byc [%s]\n", a.c_str(), b); NEAR(a == b, 1, 0); };
+        same(shown(0, 3), "|1 2 3 |1 2 3 9 10 11 12* 13 14 "); same(shown(5, 1), "|1 |1 10 11 12* 13 "); same(shown(3, 0), "|11 12* 13 "); same(shown(1, 0), "|12* ");
+        same(shown(4, 2), "|1 2 |1 11 12* 13 "); same(shown(14, 0), "|1 2 3 5 6 7 8 9 10 11 12* 13 14 15 ");
+        for (int i = 0; i < v.standN; i++) v.stand[i].player = false;
+        same(shown(3, 0).substr(0, 3), "|1 ");  // nikogo nie prowadzimy: tabela nie jest pusta
     }
     {   // sektory
         Sim a(1); auto& p = a.s->veh[0];

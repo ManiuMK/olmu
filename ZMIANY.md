@@ -1,5 +1,11 @@
 # Zmiany
 
+## 2.7.6
+
+- `Klasyfikacja`: można wybrać, ilu kierowców pokazać z twojej klasy (od 1 do 14) i ilu z innych klas (od 0 do 3, zero je ukrywa).
+- `Auta w pobliżu`: można pokazać po 1, 2 albo 3 auta przed i za tobą.
+- Suwaki są w launcherze na stronie `Overlaye`, a te same opcje w menu pod prawym przyciskiem myszy. Każda sesja i każdy profil mają własne ustawienie.
+
 ## 2.7.5
 
 - Ikona silnika robi się czerwona także wtedy, gdy silnik zgaśnie albo straci moc, a nie tylko przy przegrzaniu. W overlayu `Uszkodzenia` widać pod nią powód.

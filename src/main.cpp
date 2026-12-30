@@ -198,14 +198,15 @@ struct Panel {
 // ---------- aplikacja ----------
 constexpr UINT WM_TRAY = WM_APP + 1, WM_VOICE = WM_APP + 2, WM_AI = WM_APP + 3, WM_UPDATE = WM_APP + 4;
 // Osobny uklad paneli na trening, kwalifikacje i wyscig.
-struct Place { bool enabled; int x, y, size, wide = 100; bool split = false; };  // split: tylko telemetria, wykres i inputy osobno
+struct Place { bool enabled; int x, y, size, wide = 100; bool split = false; int rows = 0, others = OTHERS_MAX; };  // split: tylko telemetria, wykres i inputy osobno
+  // rows: ilu kierowcow (klasyfikacja: z naszej klasy, 0 = samo; auta w poblizu: z kazdej strony), others: z innych klas
   // size: caly panel, wide: sama szerokosc (w procentach)
 constexpr int WIDE_MAX = 250;
 constexpr int LAYOUTS = 3;
 constexpr struct { const wchar_t *key, *label, *title; } LAYOUT_DEF[LAYOUTS] = {
     {L"practice", L"Trening", L"TRENING"}, {L"qualify", L"Kwalifikacje", L"KWALIFIKACJE"}, {L"race", L"Wyścig", L"WYŚCIG"}};
 constexpr int SCALES[] = {75, 100, 125, 150, 200}, LAYOUT = 3;
-enum { ID_EDIT = 1, ID_EXIT, ID_RESET, ID_FOCUS, ID_AUTO, ID_COPY, ID_VOICE, ID_SPOTTER, ID_BEEP, ID_TEST, ID_RADIO, ID_WINVOICE, ID_PANEL = 100, ID_SCALE = 200, ID_LAYOUT = 300, ID_PROFILE = 320, ID_PNEW = 345, ID_PREN, ID_PDEL, ID_PMENU, ID_ASK_OK, ID_ASK_NO, ID_TONE = 400, ID_HUMOR = 500, ID_AIMODE = 520, ID_MODEL = 540, ID_KEY = 560, ID_AITEST, ID_TALK = 580, ID_LEARN, ID_UNLEARN, ID_EARS, ID_AIERR, ID_GETVOICE, ID_LOGIN, ID_UPDATE = 600, ID_AUTOUPDATE, ID_LAUNCHER = 620, ID_GAME, ID_AUTOSTART, ID_FOLDER, ID_SEND, ID_ACCENT = 630, ID_ASK = 640, ID_ME = 650, ID_ALIGN = 660, ID_MENU = 670, ID_DONE, ID_PLAIN, ID_SPLIT, ID_RAW, ID_NAV = 700, ID_SLIDE = 720, ID_PICK = 740, ID_THUMB = 760, ID_LAPS = 800, ID_EDGE = 900 };
+enum { ID_EDIT = 1, ID_EXIT, ID_RESET, ID_FOCUS, ID_AUTO, ID_COPY, ID_VOICE, ID_SPOTTER, ID_BEEP, ID_TEST, ID_RADIO, ID_WINVOICE, ID_PANEL = 100, ID_SCALE = 200, ID_LAYOUT = 300, ID_PROFILE = 320, ID_PNEW = 345, ID_PREN, ID_PDEL, ID_PMENU, ID_ASK_OK, ID_ASK_NO, ID_TONE = 400, ID_HUMOR = 500, ID_AIMODE = 520, ID_MODEL = 540, ID_KEY = 560, ID_AITEST, ID_TALK = 580, ID_LEARN, ID_UNLEARN, ID_EARS, ID_AIERR, ID_GETVOICE, ID_LOGIN, ID_UPDATE = 600, ID_AUTOUPDATE, ID_LAUNCHER = 620, ID_GAME, ID_AUTOSTART, ID_FOLDER, ID_SEND, ID_ACCENT = 630, ID_ASK = 640, ID_ME = 650, ID_ALIGN = 660, ID_MENU = 670, ID_DONE, ID_PLAIN, ID_SPLIT, ID_RAW, ID_ROWS = 1000, ID_OTHERS = 1020, ID_SIDE = 1030, ID_NAV = 700, ID_SLIDE = 720, ID_PICK = 740, ID_THUMB = 760, ID_LAPS = 800, ID_EDGE = 900 };
 constexpr const wchar_t* HUMOR[] = {L"Poważny", L"Czasem zażartuje", L"Komik"};
 enum { AI_OFF, AI_KEY, AI_3LAPS, AI_LAP, AI_MODES };
 constexpr const wchar_t* AI_MODE[AI_MODES] = {L"Wyłączone", L"Tylko gdy pytam (rozmowa, Ctrl+Shift+F10)", L"Gdy pytam, co 3 okrążenia i na mecie", L"Gdy pytam, co okrążenie i na mecie"};
@@ -283,7 +284,10 @@ Place& place(int i) { return g_place[g_layout][i]; }
 bool exists(int i) { const bool split = place(P_INPUT).split; return i == P_INPUT ? !split : i == P_TRACE || i == P_BARS ? split : true; }
 double panelScale(int i) { return g_scale / 100.0 * place(i).size / 100.0; }
 double panelW(int i) { return DEFS[i].w * place(i).wide / 100.0; }  // szerokosc po rozciagnieciu, przed skala
-void buildPanel(int i, Scene& s, const Data& d) { DEFS[i].build(s, d); s.stretch(place(i).wide / 100.f); }
+void buildPanel(int i, Scene& s, const Data& d) {
+    if (i == P_STAND) { g_own = place(i).rows; g_others = place(i).others; } else if (i == P_REL) g_side = place(i).rows;
+    DEFS[i].build(s, d); s.stretch(place(i).wide / 100.f);
+}
 int px(double v, double k) { return (int)std::floor(v * k + 0.5); }
 
 // Wyglad overlayow: to, co sklada sie na profil.
@@ -297,8 +301,9 @@ void saveLook() {
     for (int k = 0; k < LAYOUTS; k++) for (int i = 0; i < P_MENU; i++) {
         const Place& p = g_place[k][i];
         wchar_t sec[40], b[140]; _snwprintf(sec, 40, L"%ls.%ls", LAYOUT_DEF[k].key, DEFS[i].key);
-        const int n = _snwprintf(b, 138, i == P_INPUT ? L"enabled=%d\nx=%d\ny=%d\nsize=%d\nwidth=%d\nsplit=%d\n" : L"enabled=%d\nx=%d\ny=%d\nsize=%d\nwidth=%d\n", p.enabled, p.x, p.y, p.size, p.wide, p.split);
+        int n = _snwprintf(b, 138, i == P_INPUT ? L"enabled=%d\nx=%d\ny=%d\nsize=%d\nwidth=%d\nsplit=%d\n" : L"enabled=%d\nx=%d\ny=%d\nsize=%d\nwidth=%d\n", p.enabled, p.x, p.y, p.size, p.wide, p.split);
         if (n <= 0 || n >= 138) continue;
+        if (i == P_STAND || i == P_REL) { const int m = i == P_STAND ? _snwprintf(b + n, 138 - n, L"drivers=%d\nother_classes=%d\n", p.rows, p.others) : _snwprintf(b + n, 138 - n, L"drivers=%d\n", p.rows); if (m > 0 && n + m < 138) n += m; }
         for (int c = 0; c < n; c++) if (b[c] == L'\n') b[c] = 0;  // cala sekcja naraz: kilka razy mniej zapisow na dysk
         b[n] = 0;
         WritePrivateProfileSectionW(sec, b, g_iniAt);
@@ -369,6 +374,8 @@ bool loadLook() {  // true = zapis ze starszego wygladu: polozenia ustawione od 
             const bool on = iniGet(DEFS[i].key, L"enabled", i != P_COMBO) && !(i == P_STRAT && g_layout != 2);  // strategia ma sens w wyscigu
             place(i).enabled = i == P_HINT || iniGet(sec, L"enabled", on) != 0;
             place(i).split = i == P_INPUT && iniGet(sec, L"split", 0) != 0;
+            place(i).rows = i == P_STAND ? (int)clampd(iniGet(sec, L"drivers", 0), 0, OWN_MAX) : i == P_REL ? (int)clampd(iniGet(sec, L"drivers", REL_SIDE), 1, REL_SIDE) : 0;
+            place(i).others = (int)clampd(iniGet(sec, L"other_classes", OTHERS_MAX), 0, OTHERS_MAX);
             place(i).wide = i == P_HINT || fresh ? 100 : (int)clampd(iniGet(sec, L"width", 100), 100, WIDE_MAX);
             place(i).size = i == P_HINT || fresh ? 100 : (int)clampd(iniGet(sec, L"size", iniGet(DEFS[i].key, L"size", 100)), 50, 200);
         }
@@ -491,7 +498,7 @@ void makeDemo(Data& d) {
     for (int i = 0; i < 3; i++) { v.sect[i] = sec[i]; v.sectColor[i] = sc[i]; }
     const double lt[] = {238.412, 237.905, 238.877, 241.020, 239.114};
     for (int i = 0; i < HIST; i++) v.hist[i] = {8 - i, lt[i], 3.12, 4.21 + i * 0.03, i != 3};
-    const int show[] = {-1, 0, 1, 2, -2, 8, 9, 10, -3, 13, 14, 15, 16, 17, 18, 19, 20};
+    const int show[] = {-1, 0, 1, 2, -2, 8, 9, 10, -3, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23};
     for (int i : show) {
         const int f = i == -1 ? 0 : i == -2 ? 8 : 13, first = i < 0 ? f : i < 8 ? 0 : i < 13 ? 8 : 13;
         StandRow r{};
@@ -702,7 +709,7 @@ INT_PTR CALLBACK keyProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         const bool groq = who == GROQ;
         SetWindowTextW(h, groq ? L"Żywe AI: darmowy klucz Groq" : L"Żywe AI: klucz Claude");
         SetDlgItemTextW(h, 110, groq ? L"Komentarze wymyśla darmowe AI z Groq. Załóż konto na console.groq.com (bez karty płatniczej) i utwórz klucz API. Jest limit dzienny."
-                                     : L"Komentarze wymyśla Claude (Anthropic). Potrzebny jest własny klucz API z platform.claude.com; użycie jest płatne z Twojego konta.");
+                                     : L"Komentarze wymyśla Claude (Anthropic). Potrzebny jest własny klucz API z platform.claude.com; użycie jest płatne z twojego konta.");
         SetDlgItemTextW(h, 111, groq ? L"Klucz zostaje na tym komputerze, zaszyfrowany przez Windows w pliku groq.key." : L"Klucz zostaje na tym komputerze, zaszyfrowany przez Windows w pliku ai.key.");
         SetDlgItemTextW(h, 112, groq ? L"Wklej klucz (zaczyna się od gsk_):" : L"Wklej klucz (zaczyna się od sk-ant-):");
         SetDlgItemTextW(h, 113, groq ? L"Rada: utwórz osobny klucz tylko dla overlaya. Limit zobaczysz na swoim koncie Groq." : L"Rada: utwórz osobny klucz tylko dla overlaya i ustaw na koncie limit wydatków.");
@@ -732,7 +739,7 @@ bool keyDialog() {
     const Provider who = MODELS[g_aiModel].who;
     if (who == CLAUDE_PLAN) {
         if (!g_ai.hasKey(who)) {
-            if (MessageBoxW(g_main, L"Ta opcja używa programu Claude Code i limitów Twojego abonamentu Claude (Pro, Max lub wyższy), bez klucza API.\n\n"
+            if (MessageBoxW(g_main, L"Ta opcja używa programu Claude Code i limitów twojego abonamentu Claude (Pro, Max lub wyższy), bez klucza API.\n\n"
                             L"1. Zainstaluj Claude Code.\n2. Kliknij w overlayu: Żywe AI > Zaloguj do Claude.\n\nOtworzyć stronę z instrukcją?",
                             L"Claude z abonamentu", MB_YESNO | MB_ICONINFORMATION | MB_TOPMOST | MB_SETFOREGROUND) == IDYES)
                 ShellExecuteW(nullptr, L"open", L"https://code.claude.com/docs/en/setup", nullptr, nullptr, SW_SHOWNORMAL);
@@ -1221,6 +1228,15 @@ void showMenu() {
         _snwprintf(b, 96, L"Przywróć rozmiar i szerokość\t%d%% / %d%%", p.size, p.wide); d.add(m, ID_PLAIN, b, p.size == 100 && p.wide == 100 ? DarkMenu::OFF : 0, 11);
         if (g_target == P_INPUT || g_target == P_TRACE || g_target == P_BARS) d.add(m, ID_SPLIT, place(P_INPUT).split ? L"Połącz wykres i inputy" : L"Rozdziel wykres i inputy", 0, 35);
         if (g_target == P_TYRES || g_target == P_COMBO) d.add(m, ID_RAW, L"Surowe temperatury", on(g_rawTyres), 18);
+        if (g_target == P_STAND) {
+            const HMENU a = d.sub(m, L"Kierowcy z twojej klasy", 10), o = d.sub(m, L"Kierowcy z innych klas", 10);
+            d.add(a, ID_ROWS, L"Automatycznie", on(!p.rows)); d.line(a);
+            for (int k : {1, 3, 5, 7, 9, 12, 14}) { _snwprintf(b, 96, L"%d", k); d.add(a, ID_ROWS + k, b, on(p.rows == k)); }
+            for (int k = OTHERS_MAX; k >= 0; k--) { if (k) _snwprintf(b, 96, L"%d z każdej", k); d.add(o, ID_OTHERS + k, k ? b : L"Ukryj inne klasy", on(p.others == k)); }
+        } else if (g_target == P_REL) {
+            const HMENU a = d.sub(m, L"Ile aut pokazać", 10);
+            for (int k = REL_SIDE; k; k--) { _snwprintf(b, 96, L"%d przed i %d za tobą", k, k); d.add(a, ID_SIDE + k, b, on(p.rows == k)); }
+        }
         d.add(m, ID_PANEL + g_target, L"Ukryj ten overlay", 0, 28);
         d.line(m);
     } else {
@@ -1293,6 +1309,12 @@ void command(int id) {
         talkAsk(u); g_launcher.redraw(); return;
     }
     g_launcher.redraw();
+    if (id >= ID_ROWS && id <= ID_SIDE + REL_SIDE) {
+        if (id > ID_SIDE) place(P_REL).rows = id - ID_SIDE;
+        else if (id >= ID_OTHERS && id <= ID_OTHERS + OTHERS_MAX) place(P_STAND).others = id - ID_OTHERS;
+        else if (id <= ID_ROWS + OWN_MAX) place(P_STAND).rows = id - ID_ROWS;
+        g_panel[P_STAND].stale = g_panel[P_REL].stale = true; saveSettings(); tick(); g_launcher.redraw(); return;
+    }
     if (id >= ID_ALIGN && id < ID_ALIGN + ALIGNS) { if (g_target >= 0) alignPanel(g_target, (Align)(id - ID_ALIGN)); return; }
     if (id >= ID_ACCENT && id < ID_ACCENT + Launcher::ACCENTS) { g_accent = Launcher::ACCENT[id - ID_ACCENT]; for (auto& p : g_panel) p.stale = true; }
     else if (id >= ID_ME && id < ID_ME + Launcher::ACCENTS) { g_me = Launcher::MINE[id - ID_ME]; for (auto& p : g_panel) p.stale = true; }

@@ -93,7 +93,7 @@ struct StandRow {
     double interval;                   // do auta przed w klasie
     int gained;                        // zysk (+) lub strata (-) miejsc w klasie od startu
 };
-constexpr int STAND_MAX = 26;
+constexpr int STAND_MAX = 32, OWN_MAX = 14, OTHERS_MAX = 3;  // najwiecej wierszy: nasza klasa, kazda inna
 
 struct Strategy {
     bool ok;                 // sa dane o zuzyciu i wiadomo, ile zostalo do mety
@@ -138,6 +138,26 @@ struct View {
     bool blue, yellow, fcy; int penalties;
     double trackTemp, wet; double limits, limitsMax;
 };
+
+// Ktore wiersze klasyfikacji pokazac. own: ile osob z klasy gracza (0 = samo dobierz), others: ile z kazdej innej (0 = bez innych klas).
+// Gracz jest zawsze; przy 6 i wiecej zostaje czolowa trojka, przy 4-5 sam lider, a przy mniejszej liczbie tylko najblizsi sasiedzi.
+inline int standPick(const View& v, int own, int others, int (&out)[STAND_MAX]) {
+    int classes = 0, n = 0; bool any = false;
+    for (int i = 0; i < v.standN; i++) { classes += v.stand[i].header; any |= v.stand[i].player; }
+    if (own <= 0) own = classes > 1 ? 9 : OWN_MAX;
+    if (!any && others < 1) others = 1;  // gdy nikogo nie prowadzimy, tabela nie moze byc pusta
+    for (int h = 0; h < v.standN;) {
+        int end = h + 1, me = -1;
+        for (; end < v.standN && !v.stand[end].header; end++) if (v.stand[end].player) me = end - h - 1;
+        const int have = end - h - 1, room = std::min(have, me >= 0 ? own : others);
+        const int top = me < 0 ? room : room >= 6 ? 3 : room >= 4 ? 1 : 0, win = room - top;
+        const int from = me < 0 ? have : std::max(top, std::min(me - win / 2, have - win));
+        if (room > 0) out[n++] = h;
+        for (int i = 0; room > 0 && i < have; i++) if (i < top || (i >= from && i < from + win)) out[n++] = h + 1 + i;
+        h = end;
+    }
+    return n;
+}
 
 class Logic {
 public:
@@ -439,7 +459,6 @@ private:
             for (int k = 0; k < classes; k++) seen |= sameClass(*lead[k], *o[i]);
             if (!seen) lead[classes++] = o[i];
         }
-        const int mine = classes > 1 ? 9 : 14;  // nasza klasa szerzej, w pozostalych czolowka
         for (int k = 0; k < classes; k++) {
             const LMUVehicleScoring* c[LMU_MAX_VEHICLES]; int n = 0, me = -1;
             double best = 0;
@@ -448,7 +467,7 @@ private:
                 if (o[i]->mBestLapTime > 0 && (best <= 0 || o[i]->mBestLapTime < best)) best = o[i]->mBestLapTime;
                 c[n++] = o[i];
             }
-            const int room = me >= 0 ? mine : 3;
+            const int room = me >= 0 ? OWN_MAX : OTHERS_MAX;  // nasza klasa szerzej, w pozostalych czolowka; panel moze pokazac mniej
             if (v.standN + 2 > STAND_MAX) return;
             v.stand[v.standN++] = {lead[k], true, false, false, 0, n, 0, best, 0, 0};
             // Czolowa trojka zawsze, reszta to okno wokol gracza.
