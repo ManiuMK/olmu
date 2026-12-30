@@ -76,6 +76,13 @@ struct Scene {
         const float a = up ? 2.4f : -2.4f;
         line(x - 3.2f, y + a, x, y - a, 2, c); line(x, y - a, x + 3.2f, y + a, 2, c);
     }
+    // Ikona silnika (jak kontrolka w aucie), 28x20 przy k = 1.
+    void engine(float x, float y, float k, float th, COLORREF c) {
+        static const float P[][2] = {{6, 6}, {18, 6}, {21, 9}, {24, 9}, {24, 7}, {27, 7}, {27, 17}, {24, 17}, {24, 15}, {22, 15}, {19, 19}, {10, 19}, {7, 16}, {5, 16}, {5, 9}, {6, 6}};
+        for (size_t i = 1; i < sizeof P / sizeof *P; i++) line(x + P[i - 1][0] * k, y + P[i - 1][1] * k, x + P[i][0] * k, y + P[i][1] * k, th, c);
+        line(x + 8 * k, y + 2 * k, x + 16 * k, y + 2 * k, th, c); line(x + 12 * k, y + 2 * k, x + 12 * k, y + 6 * k, th, c);   // korek
+        line(x + 1 * k, y + 8 * k, x + 1 * k, y + 16 * k, th, c); line(x + 1 * k, y + 12 * k, x + 5 * k, y + 12 * k, th, c);  // wlot
+    }
     // Opona w pierscieniu w kolorze mieszanki.
     void tyre(float cx, float cy, int comp) {
         static const COLORREF C[] = {RGB(255, 74, 74), RGB(255, 204, 40), RGB(240, 243, 248), RGB(70, 150, 255)};

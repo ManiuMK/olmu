@@ -1,5 +1,9 @@
 # Zmiany
 
+## 2.4.0
+
+- Zamiast napisu „Silnik” jest ikona, w uszkodzeniach i na desce: zielona = działa, czerwona = przegrzany.
+
 ## 2.3.0
 
 - Uszkodzenia w formie schematu auta, tak jak w HUD-zie LMU: obrys, koła, hamulce, zawieszenie każdego koła i tylne skrzydło. Zniknęły napisy „Części” i „Uderzone miejsca”.

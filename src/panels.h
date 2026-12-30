@@ -261,9 +261,10 @@ inline void buildDash(Scene& s, const Data& d) {
     // Kontrolki: swieca tylko wtedy, gdy cos dziala albo wymaga uwagi.
     const bool lim = t.mSpeedLimiterActive || t.mSpeedLimiter;
     const struct { const wchar_t* l; bool on; COLORREF c; } lamp[] = {{L"ŚWIATŁA", t.mHeadlights, GREEN}, {L"LIMIT", lim, d.blink ? AMBER : RGB(170, 120, 30)}, {L"TC", t.mTCActive, AMBER}, {L"ABS", t.mABSActive, AMBER},
-                                                              {L"WYCIER.", t.mWiperState > 0, BLUE}, {L"SILNIK", t.mOverheating, RED}};
-    const float lw[] = {64, 48, 38, 40, 62, 60}; float x = 14;
-    for (int i = 0; i < 6; i++) { s.chip(x, 92, lw[i], 18, lamp[i].on ? lamp[i].c : RGB(44, 46, 53), lamp[i].on ? BLACK : FAINT, F_TITLE, lamp[i].l); x += lw[i] + 4; }
+                                                              {L"WYCIER.", t.mWiperState > 0, BLUE}};
+    const float lw[] = {66, 52, 42, 44, 66}; float x = 14;
+    for (int i = 0; i < 5; i++) { s.chip(x, 92, lw[i], 18, lamp[i].on ? lamp[i].c : RGB(44, 46, 53), lamp[i].on ? BLACK : FAINT, F_TITLE, lamp[i].l); x += lw[i] + 4; }
+    s.engine(314, 90, 1.05f, 2, t.mOverheating ? RED : GREEN);
 
     const auto gauge = [&](float y, const wchar_t* l, double f, COLORREF c, const wchar_t* right, COLORREF rc) {
         s.text(16, y, 66, 18, F_TITLE, A_LEFT, DIM, L"%ls", l); s.bar(84, y + 5, 150, 8, f, c);
@@ -613,7 +614,7 @@ inline void buildDamage(Scene& s, const Data& d) {
         if (x < 0) s.text(166, y, 60, 20, F_TEXT, A_RIGHT, FAINT, L"–"); else s.text(166, y, 60, 20, F_TEXT, A_RIGHT, x > 0.005 ? state(x) : GREEN, L"%.0f%%", x * 100);
     };
     row(54, L"Aero", d.rest.aero); row(84, L"Zawiesz.", d.rest.susp);
-    s.text(122, 114, 60, 20, F_SMALL, A_LEFT, DIM, L"Silnik"); s.text(154, 114, 72, 20, F_TEXT, A_RIGHT, d.t.mOverheating ? RED : GREEN, d.t.mOverheating ? L"gorący" : L"w normie");
+    s.engine(150, 120, 1.7f, 2.8f, d.t.mOverheating ? RED : GREEN);  // zielona = dziala, czerwona = przegrzany
 }
 
 // ---------- po postoju ----------
