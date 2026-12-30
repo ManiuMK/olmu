@@ -29,11 +29,11 @@ Uruchom .\LMU-Overlay-Setup.exe '/S /UPDATE' 90
 if ((Get-ItemProperty $klucz).DisplayVersion -ne $env:WERSJA) { throw 'zla wersja na liscie programow' }
 Start-Sleep 6; $null = Dziala; Zrzut 'launcher'
 Add-Type -Namespace W -Name U -MemberDefinition '[DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern System.IntPtr FindWindow(string c, string t); [DllImport("user32.dll")] public static extern bool IsWindowVisible(System.IntPtr h); [DllImport("user32.dll")] public static extern bool PostMessage(System.IntPtr h, uint m, System.IntPtr w, System.IntPtr l);'
-function Launcher { $h = [W.U]::FindWindow('LMUOverlayLauncher', $null); $h -ne [IntPtr]::Zero -and [W.U]::IsWindowVisible($h) }
+function Launcher { $h = [W.U]::FindWindow('LMUOverlayLauncher', 'LMU Overlay'); $h -ne [IntPtr]::Zero -and [W.U]::IsWindowVisible($h) }
 if (-not (Launcher)) { throw 'launcher sie nie otworzyl' }
-$glowne = [W.U]::FindWindow('LMUOverlayMain', $null)
+$glowne = [W.U]::FindWindow('LMUOverlayMain', 'LMU Overlay')
 foreach ($i in 0..5) { $null = [W.U]::PostMessage($glowne, 0x111, [IntPtr](700 + $i), [IntPtr]::Zero); Start-Sleep -Milliseconds 700; $null = Dziala; Zrzut "strona$i" }
-$null = [W.U]::PostMessage([W.U]::FindWindow('LMUOverlayLauncher', $null), 0x10, [IntPtr]::Zero, [IntPtr]::Zero); Start-Sleep 1; $null = Dziala
+$null = [W.U]::PostMessage([W.U]::FindWindow('LMUOverlayLauncher', 'LMU Overlay'), 0x10, [IntPtr]::Zero, [IntPtr]::Zero); Start-Sleep 1; $null = Dziala
 if (Launcher) { throw 'launcher sie nie zamknal' }
 Start-Process $exe; Start-Sleep 2
 if (-not (Launcher)) { throw 'drugie uruchomienie nie pokazalo launchera' }
