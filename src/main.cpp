@@ -509,7 +509,7 @@ void makeDemo(Data& d) {
     const double temp[] = {88, 91, 68, 108}, wear[] = {0.82, 0.79, 0.86, 0.5};
     for (int i = 0; i < 4; i++) {
         auto& w = t.mWheels[i];
-        w.mTireCarcassTemperature = temp[i] + 273.15; w.mWear = wear[i]; w.mPressure = 178 + i; w.mBrakeTemp = 410 + 15 * i;
+        w.mTireCarcassTemperature = temp[i] + 273.15; w.mWear = wear[i]; w.mPressure = 178 + i; w.mBrakeTemp = 410 + 15 * i + 273.15;
         w.mOptimalTemp = 87; w.mCompoundType = 1; v.wearLap[i] = 1.3 + i * 0.2;
         for (int k = 0; k < 3; k++) w.mTemperature[k] = temp[i] + 273.15 + (k - 1) * 9;
     }

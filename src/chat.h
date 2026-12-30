@@ -35,7 +35,7 @@ inline std::string facts(const View& v, const LMUVehicleTelemetry& t, const LMUS
         const auto& w = t.mWheels[i];
         const double c = w.mTireCarcassTemperature - 273.15, opt = w.mOptimalTemp > 20 && w.mOptimalTemp < 200 ? w.mOptimalTemp : 85;
         add(s, "%s: %.0f st. (%s), %.0f%%, %.1f%%, %.0f kPa, %.0f st.%s\n", WHEEL[i], c, c < opt - 15 ? "za zimna" : c > opt + 15 ? "za gorąca" : "w normie",
-            clampd(w.mWear, 0, 1) * 100, v.wearLap[i], w.mPressure, w.mBrakeTemp, w.mFlat ? ", KAPEĆ" : "");
+            clampd(w.mWear, 0, 1) * 100, v.wearLap[i], w.mPressure, brakeC(w), w.mFlat ? ", KAPEĆ" : "");
     }
     add(s, "\nPaliwo: %.1f l", v.fuel);
     if (v.fuelLap > 0) add(s, ", %.2f l na okrążenie, wystarczy na %.1f okrążenia", v.fuelLap, v.fuelLaps);

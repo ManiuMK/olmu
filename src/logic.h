@@ -29,6 +29,9 @@ inline void brandOf(const char* model, const char* team, char (&out)[4]) {
     }
 }
 
+// Hamulce sa w kelwinach, choc opis danych gry mowi o stopniach Celsjusza (sprawdzone z HUD-em gry).
+inline double brakeC(const LMUWheel& w) { return w.mBrakeTemp - 273.15; }
+
 inline bool okNum(double v) { return std::isfinite(v); }
 inline double clampd(double v, double lo, double hi) { return v < lo ? lo : v > hi ? hi : v; }
 

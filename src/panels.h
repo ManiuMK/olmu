@@ -482,7 +482,7 @@ inline void buildTyres(Scene& s, const Data& d) {
             if (left > 0) s.text(tx, y + 51, 74, 17, F_SMALL, al, end < 25 ? RED : end < 45 ? AMBER : DIM, end > 0 ? L"%.0f%% meta" : L"nie starczy", end);
         } else s.text(tx, y + 35, 74, 17, F_SMALL, al, FAINT, L"mierzę...");
         // Hamulec: slupek przy kole.
-        const float hx = r ? 181.f : 141.f; const double bt = w.mBrakeTemp; const float bh = (float)(clampd(bt / 900, 0.04, 1) * 44);
+        const float hx = r ? 181.f : 141.f; const double bt = brakeC(w); const float bh = (float)(clampd(bt / 900, 0.04, 1) * 44);
         s.rect(hx, y + 34, 8, 44, LINE, 3); s.rect(hx, y + 78 - bh, 8, bh, bt > 750 ? RED : bt > 620 ? AMBER : bt < 150 ? BLUE : GREEN, 3);
         s.text(r ? 164.f : 140.f, y + 17, 26, 15, F_TITLE, r ? A_RIGHT : A_LEFT, DIM, L"%.0f", bt);
     }
@@ -629,7 +629,7 @@ inline void buildDamage(Scene& s, const Data& d) {
     s.rect(28, 155, 64, 8, d.t.mDetached ? (d.blink ? RED : LINE) : state(d.rest.aero), 3);                 // skrzydlo
     for (int i = 0; i < 4; i++) {
         const auto& w = d.t.mWheels[i]; const bool right = i & 1; const float y = i & 2 ? 110.f : 52.f;
-        const double temp = w.mTireCarcassTemperature - 273.15, opt = w.mOptimalTemp > 20 && w.mOptimalTemp < 200 ? w.mOptimalTemp : 85, bt = w.mBrakeTemp;
+        const double temp = w.mTireCarcassTemperature - 273.15, opt = w.mOptimalTemp > 20 && w.mOptimalTemp < 200 ? w.mOptimalTemp : 85, bt = brakeC(w);
         const COLORREF tyre = w.mDetached ? (d.blink ? RED : LINE) : w.mFlat ? RED : heat(temp, opt);
         s.rect(right ? 85.f : 18.f, y, 17, 29, tyre, 3);
         s.rect(right ? 77.f : 38.f, y + 5, 5, 19, bt > 750 ? RED : bt > 620 ? AMBER : bt < 150 ? BLUE : GREEN, 2);

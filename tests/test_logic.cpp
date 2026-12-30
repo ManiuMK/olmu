@@ -352,6 +352,12 @@ int main() {
         say("A kto przede mną?", "dwa przecinek zero sekundy z przodu"); say("Kiedy zjeżdżamy do boksu.", "bez postoju"); say("Czy będzie padać?", "osiemdziesiąt procent"); say("Jaką mam pozycję w klasie?", "Pozycja jeden w klasie, aut jest cztery");
         say("Mam uszkodzony samochód czy wszystko w porządku.", "siedem procent uszkodzeń"); say("Ile zostało do końca?", "Zostało piętnaście minut"); NEAR(chat::local("Opowiedz dowcip", a.v, a.s->tele, a.s->info, x).empty(), 1, 0);
     }
+    {   // hamulce: gra podaje kelwiny, pokazujemy i wysylamy do AI stopnie Celsjusza
+        static LMUVehicleTelemetry t{}; static LMUScoringInfo in{}; static View v{};
+        for (auto& w : t.mWheels) { w.mBrakeTemp = 800; w.mTireCarcassTemperature = 360; w.mWear = 1; }
+        NEAR(brakeC(t.mWheels[0]), 526.85, 1e-9);
+        const std::string f = chat::facts(v, t, in, "Hyper", {}); NEAR(f.find("527 st.") != std::string::npos, 1, 0); NEAR(f.find("800 st.") == std::string::npos, 1, 0);
+    }
     {   // dluga odpowiedz w kawalkach: nic nie ginie, pierwszy kawalek to cale zdanie
         const std::string t = "Tak. W deszczu hamuj wcześniej i skręcaj łagodniej niż zwykle. Szukaj szorstkiego asfaltu poza suchą linią! A tarki omijaj";
         const auto p = chat::pieces(t); std::string all;

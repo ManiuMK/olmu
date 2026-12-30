@@ -71,7 +71,7 @@ int main(int argc, char** argv) {
                 t.mPos.x = q.mPos.x - q.mOri[0].x * 3 - q.mOri[0].z * 2; t.mPos.z = q.mPos.z - q.mOri[2].x * 3 - q.mOri[2].z * 2;
             }
             t.mFuel = 90 - std::fmod(pr * 6.1, 80); t.mVirtualEnergy = (float)(1 - std::fmod(pr * 0.071, 0.95)); t.mTrackLimitsSteps = 9;
-            for (int w = 0; w < 4; w++) { auto& q = t.mWheels[w]; q.mTireCarcassTemperature = 355 + w * 6; for (int j = 0; j < 3; j++) q.mTemperature[j] = 350 + w * 6 + j * 8; q.mWear = 0.93 - w * 0.05 - pr * 0.012; q.mPressure = 180; q.mBrakeTemp = 480; q.mOptimalTemp = 85; q.mCompoundType = 1; }
+            for (int w = 0; w < 4; w++) { auto& q = t.mWheels[w]; q.mTireCarcassTemperature = 355 + w * 6; for (int j = 0; j < 3; j++) q.mTemperature[j] = 350 + w * 6 + j * 8; q.mWear = 0.93 - w * 0.05 - pr * 0.012; q.mPressure = 180; q.mBrakeTemp = 480 + 273.15; q.mOptimalTemp = 85; q.mCompoundType = 1; }
             if (!scoring) continue;
             c.mID = 100 + i; c.mIsPlayer = i == 20; c.mPlace = i + 1; c.mPos = t.mPos; c.mTimeBehindLeader = i * 4.1; c.mSector = f < 0.33 ? 1 : f < 0.66 ? 2 : 0;
             snprintf(c.mDriverName, 32, i == 21 ? "Żółć Źdźbło" : "Jan Kierowca%d", i); strcpy(c.mVehicleClass, cls[k]); sprintf(c.mVehicleName, "Zespol 2026 #%d:WEC", 10 + i);

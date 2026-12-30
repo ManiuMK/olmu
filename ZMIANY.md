@@ -1,5 +1,9 @@
 # Zmiany
 
+## 2.7.1
+
+- Poprawiona temperatura hamulców: była zawyżona o 273 stopnie (gra podaje ją w kelwinach). Dotyczyło to też kolorów hamulców i danych dla AI.
+
 ## 2.7.0
 
 - Telemetrię można rozdzielić na dwa overlaye, `Wykres` i `Inputy`, i połączyć z powrotem: przycisk na stronie `Overlaye` albo menu pod prawym przyciskiem. Osobne inputy pokazują procenty i skręt kierownicy.
