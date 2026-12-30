@@ -465,6 +465,17 @@ inline void buildTyres(Scene& s, const Data& d) {
     }
 }
 
+// ---------- deska z oponami: dwa panele na jednym tle ----------
+inline void buildCombo(Scene& s, const Data& d) {
+    static Scene tyres;
+    buildTyres(tyres, d); buildDash(s, d);
+    const float h = std::fmax(tyres.h, s.h);
+    s.shift(330, (h - s.h) / 2); tyres.shift(0, (h - tyres.h) / 2);
+    s.append(tyres);
+    s.w = 690; s.h = h;
+    s.rect(330, 16, 1, h - 32, WHITE, 0, 30);
+}
+
 // ---------- mapa ----------
 inline void buildMap(Scene& s, const Data& d) {
     s.reset(290, 223);

@@ -448,13 +448,14 @@ private:
     static constexpr int GROUPS = 4;
     static const Info* group(int g, const wchar_t*& title, int& n) {
         static const Info A[] = {{P_MAIN, 8, L"Delta i flagi", L"Różnica do najlepszego okrążenia, przewidywany czas, flagi i kary."}, {P_DASH, 0, L"Deska", L"Bieg, prędkość, obroty, kontrolki, energia, bateria i ustawienia z kierownicy."},
+                                 {P_COMBO, 18, L"Deska z oponami", L"Deska i opony w jednym. Włączenie wyłącza te dwa osobne, wyłączenie je przywraca."},
                                  {P_INPUT, 6, L"Pedały", L"Przebieg gazu, hamulca i kierownicy z ostatnich sekund."}, {P_LIFT, 17, L"Pasek LIFT", L"Odlicza metry do puszczenia gazu. Widać go tylko, gdy oszczędzanie skreśla postój."}};
         static const Info B[] = {{P_SESSION, 8, L"Sesja", L"Czas do końca, pozycja w klasie i ogólnie, okrążenie, limity toru i godzina."}, {P_STAND, 10, L"Klasyfikacja", L"Wszystkie klasy: awans od startu, opony, energia, czasy, strata i odstęp."}, {P_REL, 19, L"Auta w pobliżu", L"Kto jest przed i za Tobą, z oponami, energią, karami i odstępem."},
                                  {P_RADAR, 21, L"Radar", L"Auta tuż obok, widziane z góry. Pojawia się, gdy ktoś jest blisko."}, {P_PITOUT, 7, L"Po postoju", L"Na której pozycji i między kim wyjedziesz, gdybyś teraz zjechał do boksu."}};
         static const Info C[] = {{P_FUEL, 9, L"Paliwo i energia", L"Zużycie, zasięg, ile dolać do mety i ile oszczędzić na okrążenie więcej."}, {P_STRAT, 7, L"Strategia", L"Kiedy zjechać, co ustawić w boksie, fuel ratio i cel oszczędzania."},
                                  {P_TYRES, 18, L"Opony", L"Temperatury, zużycie na okrążenie, stan na mecie, ciśnienie i hamulce."}, {P_DAMAGE, 16, L"Uszkodzenia", L"Wgniecenia, aerodynamika i zawieszenie. Widać je dopiero, gdy są."}};
         static const Info D[] = {{P_MAP, 11, L"Mapa toru", L"Wszystkie auta na torze. Mapa uczy się z pierwszego okrążenia."}, {P_LAPS, 8, L"Okrążenia i sektory", L"Bieżący czas, sektory w kolorach i historia okrążeń ze zużyciem."}, {P_WEATHER, 20, L"Pogoda", L"Temperatury, deszcz, przyczepność i prognoza na sesję."}};
-        static const struct { const Info* p; int n; const wchar_t* t; } G[GROUPS] = {{A, 4, L"JAZDA"}, {B, 5, L"WYŚCIG"}, {C, 4, L"AUTO"}, {D, 3, L"TOR"}};
+        static const struct { const Info* p; int n; const wchar_t* t; } G[GROUPS] = {{A, 5, L"JAZDA"}, {B, 5, L"WYŚCIG"}, {C, 4, L"AUTO"}, {D, 3, L"TOR"}};
         title = G[g].t; n = G[g].n; return G[g].p;
     }
     static const Info& info(int p) { const wchar_t* t; int n; for (int g = 0; g < GROUPS; g++) { const Info* i = group(g, t, n); for (int k = 0; k < n; k++) if (i[k].p == p) return i[k]; } return *group(0, t, n); }
@@ -473,13 +474,13 @@ private:
         for (int g = 0; g < GROUPS; g++) {
             const wchar_t* t; int n; const Info* in = group(g, t, n);
             text(L + 16, y, 200, 20, LABEL, FAINT, t); y += 22;
-            for (int i = 0; i < n; i++, y += 30) {
-                const bool on = in[i].p == pick_, h = hit(L + 6, y, lw - 12, 29, ID_PICK + in[i].p), en = place(in[i].p).enabled;
-                if (on || h) box(L + 6, y, lw - 12, 29, 3, on ? CARD2 : HOVER, on ? 255 : 120);
-                if (on) box(L + 6, y, 3, 29, 0, g_accent);
-                icon(L + 18, y + 6, 18, in[i].ic, on ? g_accent : en ? DIM : FAINT, 1.6f);
-                text(L + 46, y, lw - 90, 29, BODY, on ? WHITE : en ? RGB(200, 207, 218) : FAINT, in[i].name);
-                box(L + lw - 28, y + 11, 8, 8, 4, en ? GREEN : HOVER);
+            for (int i = 0; i < n; i++, y += 28) {
+                const bool on = in[i].p == pick_, h = hit(L + 6, y, lw - 12, 27, ID_PICK + in[i].p), en = place(in[i].p).enabled;
+                if (on || h) box(L + 6, y, lw - 12, 27, 3, on ? CARD2 : HOVER, on ? 255 : 120);
+                if (on) box(L + 6, y, 3, 27, 0, g_accent);
+                icon(L + 18, y + 5, 18, in[i].ic, on ? g_accent : en ? DIM : FAINT, 1.6f);
+                text(L + 46, y, lw - 90, 27, BODY, on ? WHITE : en ? RGB(200, 207, 218) : FAINT, in[i].name);
+                box(L + lw - 28, y + 10, 8, 8, 4, en ? GREEN : HOVER);
             }
             y += 3;
         }

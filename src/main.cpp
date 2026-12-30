@@ -9,6 +9,7 @@
 #include <windows.h>
 #include <windowsx.h>
 #include <shellapi.h>
+#include <algorithm>
 #include <winhttp.h>
 #include "panels.h"
 #include "pitmenu.h"
@@ -146,7 +147,7 @@ public:
 };
 
 // ---------- panele i okna ----------
-enum { P_MAIN, P_LIFT, P_STAND, P_REL, P_DASH, P_INPUT, P_FUEL, P_STRAT, P_TYRES, P_LAPS, P_MAP, P_WEATHER, P_RADAR, P_DAMAGE, P_PITOUT, P_SESSION, P_HINT, P_COUNT };
+enum { P_MAIN, P_LIFT, P_STAND, P_REL, P_DASH, P_INPUT, P_FUEL, P_STRAT, P_TYRES, P_LAPS, P_MAP, P_WEATHER, P_RADAR, P_DAMAGE, P_PITOUT, P_SESSION, P_COMBO, P_HINT, P_COUNT };
 constexpr int P_MENU = P_HINT;  // tyle paneli jest w menu; podpowiedz widac tylko przy ustawianiu
 struct PanelDef {
     const wchar_t *key, *label;
@@ -169,8 +170,9 @@ constexpr PanelDef DEFS[P_COUNT] = {
     {L"weather", L"Pogoda i prognoza", 290, 128, 1314, 16, 2000, buildWeather},
     {L"radar", L"Radar (gdy ktoś jest obok)", 150, 190, 885, 620, 0, buildRadar},
     {L"damage", L"Uszkodzenia (gdy są)", 240, 168, 1360, 154, 500, buildDamage},
-    {L"pitout", L"Po postoju (gdy czeka cię boks)", 330, 124, 356, 940, 500, buildPitOut},
+    {L"pitout", L"Po postoju (gdy czeka cię boks)", 330, 124, 16, 702, 500, buildPitOut},
     {L"session", L"Sesja: czas, pozycja, okrążenie", 500, 66, 16, 16, 500, buildSession},
+    {L"combo", L"Deska z oponami (zamiast dwóch osobnych)", 690, 238, 424, 826, 0, buildCombo},
     {L"hint", L"", 500, 116, 710, 440, 0, buildHint},
 };
 
@@ -371,7 +373,7 @@ bool loadSettings() {  // true = nowy uklad, trzeba pokazac tryb ustawiania
         // Wspolne sekcje ze starszej wersji ([fuel], [map]...) sa punktem wyjscia dla wszystkich trzech ukladow.
         for (int i = 0; i < P_COUNT; i++) {
             wchar_t sec[40]; _snwprintf(sec, 40, L"%ls.%ls", LAYOUT_DEF[g_layout].key, DEFS[i].key);
-            const bool on = iniGet(DEFS[i].key, L"enabled", 1) && !(i == P_STRAT && g_layout != 2);  // strategia ma sens w wyscigu
+            const bool on = iniGet(DEFS[i].key, L"enabled", i != P_COMBO) && !(i == P_STRAT && g_layout != 2);  // strategia ma sens w wyscigu
             place(i).enabled = i == P_HINT || iniGet(sec, L"enabled", on) != 0;
             place(i).size = i == P_HINT || fresh ? 100 : (int)clampd(iniGet(sec, L"size", iniGet(DEFS[i].key, L"size", 100)), 50, 200);
         }
@@ -380,6 +382,12 @@ bool loadSettings() {  // true = nowy uklad, trzeba pokazac tryb ustawiania
             wchar_t sec[40]; _snwprintf(sec, 40, L"%ls.%ls", LAYOUT_DEF[g_layout].key, DEFS[i].key);
             Place& p = place(i);
             const int x = iniGet(sec, L"x", iniGet(DEFS[i].key, L"x", p.x)), y = iniGet(sec, L"y", iniGet(DEFS[i].key, L"y", p.y));
+            // Nowy panel laczony staje tam, gdzie gracz ma deske: ten sam rozmiar, prawy i dolny brzeg.
+            if (i == P_COMBO && iniGet(sec, L"x", -99999) == -99999) {
+                const Place& q = place(P_DASH); p.size = q.size; const double k = panelScale(i);
+                p.x = std::max(0, q.x + px(DEFS[P_DASH].w - DEFS[i].w, k)); p.y = q.y;
+                continue;
+            }
             // Monitor mogl zniknac od ostatniego razu - wtedy zostaje pozycja domyslna.
             if (MonitorFromPoint({x + 40, y + 20}, MONITOR_DEFAULTTONULL)) { p.x = x; p.y = y; }
         }
@@ -1297,7 +1305,10 @@ void command(int id) {
         defaultPositions();
         for (int i = 0; i < P_COUNT; i++) applySize(i);
     }
-    else if (id >= ID_PANEL && id < ID_PANEL + P_MENU) place(id - ID_PANEL).enabled ^= true;
+    else if (id >= ID_PANEL && id < ID_PANEL + P_MENU) {
+        bool& on = place(id - ID_PANEL).enabled; on = !on;
+        if (id - ID_PANEL == P_COMBO) place(P_DASH).enabled = place(P_TYRES).enabled = !on;  // laczony zastepuje dwa osobne i na odwrot
+    }
     else if (id >= ID_SCALE && id < ID_SCALE + (int)ARRAYSIZE(SCALES)) { g_scale = SCALES[id - ID_SCALE]; for (int i = 0; i < P_COUNT; i++) applySize(i); }
     else return;
     saveSettings();

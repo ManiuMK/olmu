@@ -69,6 +69,8 @@ struct Scene {
     void title(const wchar_t* t) { text(14, 7, w - 28, 20, F_HEAD, A_LEFT, RGB(168, 174, 186), L"%ls", t); }
     void chip(float x, float y, float ww, float hh, COLORREF c, COLORREF ink, Font f, const wchar_t* t) { rect(x, y, ww, hh, c, 4); text(x, y, ww, hh, f, A_CENTER, ink, L"%ls", t); }
     void bolt(float x, float y, COLORREF c) { line(x + 3, y, x, y + 5.2f, 1.7f, c); line(x, y + 5.2f, x + 4, y + 4.8f, 1.5f, c); line(x + 4, y + 4.8f, x + 1, y + 10, 1.7f, c); }
+    void shift(float dx, float dy) { for (int i = 0; i < n; i++) { Op& o = op[i]; o.x += dx; o.y += dy; if (o.kind == Op::LINE_) { o.w += dx; o.h += dy; } } }
+    void append(const Scene& o) { for (int i = 0; i < o.n && n < MAX; i++) op[n++] = o.op[i]; }
     void label(float x, float y, float ww, UINT al, const wchar_t* t) { text(x, y, ww, 14, F_TITLE, al, DIM, L"%ls", t); }
     void arrow(float x, float y, bool up, COLORREF c) {  // zysk lub strata pozycji
         const float a = up ? 2.4f : -2.4f;

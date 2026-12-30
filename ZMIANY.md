@@ -1,5 +1,9 @@
 # Zmiany
 
+## 2.2.0
+
+- Nowy overlay `Deska z oponami`: deska i opony na jednym tle. Włączenie go wyłącza dwa osobne panele, wyłączenie je przywraca.
+
 ## 2.1.0
 
 - Wyrównywanie overlaya do ekranu: do lewej, środka i prawej oraz do góry, środka i dołu. Przyciski są na stronie `Układ ekranu`, a przy ustawianiu na prawdziwym ekranie w menu pod prawym przyciskiem.
