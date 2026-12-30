@@ -195,7 +195,8 @@ int main() {
         const size_t n = strlen(j);
         NEAR(pitmenu::number(j, n, -1, "wearables", "body", "aero"), 0.125, 1e-9); NEAR(pitmenu::number(j, n, -1, "total"), 61.5, 1e-9);
         NEAR(pitmenu::maxOf(j, n, -1, "wearables", "suspension"), 0.25, 1e-9); NEAR(pitmenu::number(j, n, -1, "aero"), -1, 0);
-        for (size_t k = 0; k < n; k++) { char* c = strndup(j, k); pitmenu::number(c, k, -1, "wearables", "body", "aero"); pitmenu::maxOf(c, k, -1, "wearables", "suspension"); free(c); }
+        double w[4] = {-1, -1, -1, -1}; NEAR(pitmenu::listOf(j, n, w, 4, "wearables", "suspension"), 4, 0); NEAR(w[0], 0, 0); NEAR(w[1], 0.25, 1e-9); NEAR(w[2], 0.1, 1e-9); NEAR(w[3], 0, 0); NEAR(pitmenu::listOf(j, n, w, 1, "wearables", "brakes"), 1, 0); NEAR(pitmenu::listOf(j, n, w, 4, "brak"), 0, 0);
+        for (size_t k = 0; k < n; k++) { char* c = strndup(j, k); pitmenu::number(c, k, -1, "wearables", "body", "aero"); pitmenu::maxOf(c, k, -1, "wearables", "suspension"); pitmenu::listOf(c, k, w, 4, "wearables", "suspension"); free(c); }
     }
     {   // wyjazd z boksu: gracz 3. z 5 co 20 s; rywal 1 zjezdza (aleja 20 s straty + 10 s stania)
         std::unique_ptr<Snapshot> s(new Snapshot()); std::unique_ptr<Logic> lg(new Logic()); View v;

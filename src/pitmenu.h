@@ -123,4 +123,17 @@ double maxOf(const char* json, size_t len, double def, K... keys) {
     }
     return m;
 }
+// Kolejne liczby z tablicy [a, b, ...]; zwraca, ile ich bylo (najwyzej `most`).
+template <class... K>
+int listOf(const char* json, size_t len, double* out, int most, K... keys) {
+    const char* end = nullptr;
+    const char* p = path(json, json + len, &end, keys...);
+    if (!p || *p != '[') return 0;
+    int n = 0;
+    for (p++; p < end && *p != ']' && n < most;) {
+        if ((*p >= '0' && *p <= '9') || *p == '-') { char* e; out[n++] = strtod(p, &e); p = e > p ? e : p + 1; }
+        else p++;
+    }
+    return n;
+}
 }  // namespace pitmenu

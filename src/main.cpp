@@ -117,6 +117,8 @@ class RestPoller {
             const DWORD len = get(con, L"/rest/garage/UIScreen/DriverHandOffStintEnd", b, CAP);
             r.aero = pitmenu::number(b, len, -1, "wearables", "body", "aero");
             r.susp = pitmenu::maxOf(b, len, -1, "wearables", "suspension");
+            for (double& x : r.suspW) x = -1;
+            pitmenu::listOf(b, len, r.suspW, 4, "wearables", "suspension");
             const LONG session = InterlockedCompareExchange(&session_, 0, 0);
             if (session != fcSession || n++ % 20 == 0) {  // prognoza raz na minute
                 fcSession = session;
@@ -169,7 +171,7 @@ constexpr PanelDef DEFS[P_COUNT] = {
     {L"map", L"Mapa toru", 290, 223, 1614, 841, 500, buildMap},
     {L"weather", L"Pogoda i prognoza", 290, 128, 1314, 16, 2000, buildWeather},
     {L"radar", L"Radar (gdy ktoś jest obok)", 150, 190, 885, 620, 0, buildRadar},
-    {L"damage", L"Uszkodzenia (gdy są)", 240, 168, 1360, 154, 500, buildDamage},
+    {L"damage", L"Uszkodzenia (gdy są)", 240, 186, 1360, 154, 500, buildDamage},
     {L"pitout", L"Po postoju (gdy czeka cię boks)", 330, 124, 16, 702, 500, buildPitOut},
     {L"session", L"Sesja: czas, pozycja, okrążenie", 500, 66, 16, 16, 500, buildSession},
     {L"combo", L"Deska z oponami (zamiast dwóch osobnych)", 690, 238, 424, 826, 0, buildCombo},
@@ -492,7 +494,7 @@ void makeDemo(Data& d) {
     t.mFrontAntiSway = 3; t.mFrontAntiSwayMax = 5; t.mRearAntiSway = 2; t.mRearAntiSwayMax = 5;
     t.mDentSeverity[1] = 2; t.mDentSeverity[2] = 1;
     d.info.mTrackTemp = 31; d.info.mAmbientTemp = 22; d.info.mTimeOfDay = 57600; d.info.mEndET = 100; d.info.mCurrentET = 45; d.info.mCloudCoverage = 2; d.info.mTrackGripLevel = 3;
-    d.rest = Rest(); d.rest.ratio = 0.83; d.rest.pitTime = 58; d.rest.aero = 0.06; d.rest.susp = 0;
+    d.rest = Rest(); d.rest.ratio = 0.83; d.rest.pitTime = 58; d.rest.aero = 0.06; d.rest.susp = 0.08; d.rest.suspW[0] = 0.08; d.rest.suspW[1] = d.rest.suspW[2] = d.rest.suspW[3] = 0;
     const double rain[] = {0, 5, 20, 60, 35};
     for (int i = 0; i < 5; i++) { d.rest.fc[i].sky = 2; d.rest.fc[i].rain = rain[i]; }
     d.trace = Trace();

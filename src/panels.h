@@ -4,7 +4,7 @@
 #include "ui.h"
 
 struct Rest {  // dane z lokalnego REST gry; -1 = brak
-    double ratio = 0, pitTime = 0, aero = -1, susp = -1;
+    double ratio = 0, pitTime = 0, aero = -1, susp = -1, suspW[4] = {-1, -1, -1, -1};  // suspW: LP, PP, LT, PT
     struct Node { int sky = -1; double temp = 0, rain = 0; } fc[5];
 };
 struct Trace {  // historia pedalow
@@ -581,26 +581,39 @@ inline bool anyDamage(const Data& d) {
     return d.t.mDetached || d.rest.aero > 0.005 || d.rest.susp > 0.005 || d.t.mOverheating;
 }
 inline void buildDamage(Scene& s, const Data& d) {
-    s.reset(240, 168);
+    s.reset(240, 186);
     s.title(L"USZKODZENIA");
-    // Stany jak w grze: szary = w porzadku, zolty = lekko, czerwony = mocno, migajacy = czegos brakuje.
+    // Schemat auta jak w HUD-zie LMU. Obrys: szary = w porzadku, zolty = lekko, czerwony = mocno; brak czesci lub kola miga.
+    const COLORREF OKC = RGB(118, 122, 134);
+    const auto state = [&](double x) { return x > 0.2 ? RED : x > 0.005 ? AMBER : OKC; };
     // Kolejnosc wgniecen w LMU: 0 przod, dalej przeciwnie do wskazowek zegara (1 = lewy przod).
-    static const struct { int k; float x, y, w, h; } P[] = {{1, 32, 40, 14, 20}, {0, 48, 38, 24, 12}, {7, 74, 40, 14, 20}, {2, 32, 64, 11, 32}, {6, 77, 64, 11, 32}, {3, 32, 100, 14, 20}, {4, 48, 112, 24, 12}, {5, 74, 100, 14, 20}};
-    s.rect(46, 54, 28, 54, WHITE, 8, 26);
-    for (const auto& p : P) {
-        const bool gone = p.k == 4 && d.t.mDetached; const int sev = d.t.mDentSeverity[p.k];
-        s.rect(p.x, p.y, p.w, p.h, gone ? (d.blink ? RED : BLACK) : sev > 1 ? RED : sev ? AMBER : RGB(92, 97, 110), 4);
+    const auto dent = [&](int k) { const int v = d.t.mDentSeverity[k]; return v > 1 ? RED : v ? AMBER : OKC; };
+    const auto edge = [&](float x, float y, float x2, float y2, COLORREF c) { s.line(x, y, x2, y2, c == OKC ? 2.6f : 3.6f, c); };
+    const float L = 34, R = 86, M = L + R;
+    for (int side = 0; side < 2; side++) {
+        const auto X = [&](float x) { return side ? M - x : x; };
+        const COLORREF f = dent(side ? 7 : 1), m = dent(side ? 6 : 2), r = dent(side ? 5 : 3);
+        edge(X(35), 48, X(39), 42, f); edge(X(39), 42, X(46), 38.5f, f); edge(X(46), 38.5f, X(50), 38, f);  // blotnik przedni
+        edge(X(L), 85, X(L), 106, m);                                                                      // bok
+        edge(X(35), 142, X(37), 147, r); edge(X(37), 147, X(43), 149.5f, r);                                // blotnik tylny
     }
-    for (int i = 0; i < 4; i++) { const auto& w = d.t.mWheels[i]; s.rect(i & 1 ? 92.f : 19.f, i & 2 ? 94.f : 44.f, 9, 22, w.mDetached || w.mFlat ? RED : FAINT, 3); }
+    edge(54, 38, 66, 38, dent(0)); edge(47, 149.5f, 73, 149.5f, dent(4));
+    s.rect(28, 155, 64, 8, d.t.mDetached ? (d.blink ? RED : LINE) : state(d.rest.aero), 3);                 // skrzydlo
+    for (int i = 0; i < 4; i++) {
+        const auto& w = d.t.mWheels[i]; const bool right = i & 1; const float y = i & 2 ? 110.f : 52.f;
+        const double temp = w.mTireCarcassTemperature - 273.15, opt = w.mOptimalTemp > 20 && w.mOptimalTemp < 200 ? w.mOptimalTemp : 85, bt = w.mBrakeTemp;
+        const COLORREF tyre = w.mDetached ? (d.blink ? RED : LINE) : w.mFlat ? RED : heat(temp, opt);
+        s.rect(right ? 85.f : 18.f, y, 17, 29, tyre, 3);
+        s.rect(right ? 77.f : 38.f, y + 5, 5, 19, bt > 750 ? RED : bt > 620 ? AMBER : bt < 150 ? BLUE : GREEN, 2);
+        const COLORREF c = state(d.rest.suspW[i] >= 0 ? d.rest.suspW[i] : 0); const float a = right ? 72.f : 48.f, b = right ? 65.f : 55.f;
+        s.line(a, y + 9, b, y + 14.5f, c == OKC ? 2.2f : 3.2f, c); s.line(b, y + 14.5f, a, y + 20, c == OKC ? 2.2f : 3.2f, c);  // zawieszenie
+    }
     const auto row = [&](float y, const wchar_t* l, double x) {
-        s.text(118, y, 70, 18, F_SMALL, A_LEFT, DIM, L"%ls", l);
-        if (x < 0) s.text(166, y, 60, 18, F_TEXT, A_RIGHT, FAINT, L"–"); else s.text(166, y, 60, 18, F_TEXT, A_RIGHT, x > 0.2 ? RED : x > 0.005 ? AMBER : GREEN, L"%.0f%%", x * 100);
+        s.text(122, y, 70, 20, F_SMALL, A_LEFT, DIM, L"%ls", l);
+        if (x < 0) s.text(166, y, 60, 20, F_TEXT, A_RIGHT, FAINT, L"–"); else s.text(166, y, 60, 20, F_TEXT, A_RIGHT, x > 0.005 ? state(x) : GREEN, L"%.0f%%", x * 100);
     };
-    row(42, L"Aero", d.rest.aero); row(64, L"Zawiesz.", d.rest.susp);
-    s.text(118, 86, 60, 18, F_SMALL, A_LEFT, DIM, L"Silnik"); s.text(150, 86, 76, 18, F_TEXT, A_RIGHT, d.t.mOverheating ? RED : GREEN, d.t.mOverheating ? L"gorący" : L"w normie");
-    s.text(118, 108, 60, 18, F_SMALL, A_LEFT, DIM, L"Części"); s.text(150, 108, 76, 18, F_TEXT, A_RIGHT, d.t.mDetached ? RED : GREEN, d.t.mDetached ? L"brakuje" : L"komplet");
-    int hit = 0; for (int x : d.t.mDentSeverity) hit += x > 0;
-    s.rect(14, 136, 212, 1, LINE); s.text(14, 140, 140, 20, F_SMALL, A_LEFT, DIM, L"Uderzone miejsca"); s.text(150, 140, 76, 20, F_TEXT, A_RIGHT, WHITE, L"%d", hit);
+    row(54, L"Aero", d.rest.aero); row(84, L"Zawiesz.", d.rest.susp);
+    s.text(122, 114, 60, 20, F_SMALL, A_LEFT, DIM, L"Silnik"); s.text(154, 114, 72, 20, F_TEXT, A_RIGHT, d.t.mOverheating ? RED : GREEN, d.t.mOverheating ? L"gorący" : L"w normie");
 }
 
 // ---------- po postoju ----------

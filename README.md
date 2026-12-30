@@ -55,7 +55,7 @@ do `%LOCALAPPDATA%\Programs\LMU Overlay`.
 | Mapa toru | wszystkie auta, twoja klasa z numerem miejsca; uczy się sama w ciągu pierwszego okrążenia i zapisuje w folderze `maps` |
 | Pogoda | temperatury, deszcz, mokro, grip i prognoza szans deszczu na całą sesję |
 | Radar | pojawia się, gdy ktoś jest obok; czerwony pasek = auto przy twoim boku |
-| Uszkodzenia | pojawia się, gdy coś jest uszkodzone |
+| Uszkodzenia | pojawia się, gdy coś jest uszkodzone; schemat auta: obrys, koła (kolor = temperatura), hamulce, strzałki zawieszenia, tylne skrzydło; żółty = lekko, czerwony = mocno, miga = brakuje części |
 | Po postoju | (wyścig, gdy czeka cię boks) pozycja w klasie po postoju i auta, między którymi wyjedziesz na tor |
 
 ## Głos inżyniera i sygnał LIFT

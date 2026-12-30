@@ -1,5 +1,9 @@
 # Zmiany
 
+## 2.3.0
+
+- Uszkodzenia w formie schematu auta, tak jak w HUD-zie LMU: obrys, koła, hamulce, zawieszenie każdego koła i tylne skrzydło. Zniknęły napisy „Części” i „Uderzone miejsca”.
+
 ## 2.2.0
 
 - Nowy overlay `Deska z oponami`: deska i opony na jednym tle. Włączenie go wyłącza dwa osobne panele, wyłączenie je przywraca.
