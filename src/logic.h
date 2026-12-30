@@ -14,7 +14,7 @@ struct Snapshot {  // spojna kopia tylko tych danych, ktorych potrzebujemy
     LMUVehicleTelemetry tele;  // tylko auto gracza
 };
 
-// Skrot marki z nazwy modelu albo zespolu; znakow firmowych nie uzywamy.
+// Skrot marki z nazwy modelu albo zespolu; znaczek dobiera do niego brandMark() w panels.h.
 inline void brandOf(const char* model, const char* team, char (&out)[4]) {
     static const struct { const char *key, *code; } B[] = {{"ferrari", "FER"}, {"499p", "FER"}, {"296", "FER"}, {"488", "FER"}, {"porsche", "POR"}, {"963", "POR"}, {"911", "POR"}, {"toyota", "TOY"}, {"gr010", "TOY"},
         {"bmw", "BMW"}, {"m hybrid", "BMW"}, {"m4", "BMW"}, {"cadillac", "CAD"}, {"v-series", "CAD"}, {"aston", "AMR"}, {"valkyrie", "AMR"}, {"vantage", "AMR"}, {"peugeot", "PEU"}, {"9x8", "PEU"}, {"alpine", "ALP"}, {"a424", "ALP"},

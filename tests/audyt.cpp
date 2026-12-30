@@ -46,6 +46,7 @@ static void skrajne(Data& d) {  // najszersze wartosci, jakie moga sie trafic
     for (int i = 0; i < 24; i++) {
         strcpy(car[i].mDriverName, i & 1 ? "Maksymilian Wieniawski-Dlugoszow" : "Wolfgang Hohenzollern"); sprintf(car[i].mVehicleName, "Zespol #%d:WEC", 888 - i); car[i].mBestLapTime = 758.888; car[i].mLastLapTime = 758.888 + (i % 3 ? 0 : 1); car[i].mNumPenalties = 3; cx[i].ve = 1; car[i].mPlace = (uint8_t)(30 + i);
         if (i % 5 == 2) car[i].mFinishStatus = 2;
+        static const char* const INNE[] = {"PEU", "LAM", "ALP", "SCG", "GEN", "ISO", "VAN", "LIG", "GIN", "DUQ", "ADE", "CAD"}; if (i % 2) strcpy(cx[i].brand, INNE[i / 2]);
     }
     for (int i = 0; i < v.standN; i++) { auto& r = v.stand[i]; if (r.header) { r.count = 28; r.gap = 758.888; } else { r.classPlace = 20 + i % 8; r.gap = i & 1 ? 88.8 : 288; r.lapsDown = i % 4 == 3 ? 28 : 0; r.interval = 88.8; r.gained = i & 1 ? 18 : -18; } }
     for (auto& r : v.rel) { r.classPlace = 28; if (!r.player) r.gap = r.gap < 0 ? -88.8 : 88.8; }
@@ -59,7 +60,7 @@ static void skrajne(Data& d) {  // najszersze wartosci, jakie moga sie trafic
 }
 int wmain() {
     SetConsoleOutputCP(CP_UTF8);
-    for (int id : {10, 11, 12, 13, 14, 15}) { const HRSRC r = FindResourceW(nullptr, MAKEINTRESOURCEW(id), RT_RCDATA); DWORD n = 0; if (r) AddFontMemResourceEx(LockResource(LoadResource(nullptr, r)), SizeofResource(nullptr, r), nullptr, &n); else puts("brak czcionki"); }
+    for (int id : {10, 11, 12, 13, 14, 15, 16}) { const HRSRC r = FindResourceW(nullptr, MAKEINTRESOURCEW(id), RT_RCDATA); DWORD n = 0; if (r) AddFontMemResourceEx(LockResource(LoadResource(nullptr, r)), SizeofResource(nullptr, r), nullptr, &n); else puts("brak czcionki"); }
     GetTempPathW(MAX_PATH - 40, g_dir); wcscat(g_dir, L"lmu-audyt\\"); CreateDirectoryW(g_dir, nullptr); _snwprintf(g_ini, MAX_PATH, L"%lsaudyt.ini", g_dir); DeleteFileW(g_ini); wcscpy(g_ai.dir, g_dir);
     loadSettings(); g_scale = 100;
     static Data d; static Scene s; Canvas c;

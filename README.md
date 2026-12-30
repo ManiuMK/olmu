@@ -43,7 +43,7 @@ do `%LOCALAPPDATA%\Programs\LMU Overlay`.
 | Sesja | czas do końca, pozycja w klasie i ogólnie, okrążenie, limity toru, godzina w grze |
 | Delta i flagi | różnica do najlepszego okrążenia, **przewidywany** czas, flagi i kary |
 | Pasek LIFT | tylko gdy oszczędzanie skreśla cały postój: ile metrów wcześniej puścić gaz, odliczanie, `LIFT!`, `TOCZ SIĘ` |
-| Klasyfikacja | wszystkie klasy, twoja szerzej: marka, kary i boks, awans od startu, mieszanka opon, energia, ostatni czas, strata do lidera klasy, odstęp do auta przed; można wybrać, ilu kierowców pokazać z twojej klasy i z innych |
+| Klasyfikacja | wszystkie klasy, twoja szerzej: znaczek marki, kary i boks, awans od startu, mieszanka opon, energia, ostatni czas, strata do lidera klasy, odstęp do auta przed; można wybrać, ilu kierowców pokazać z twojej klasy i z innych |
 | Auta w pobliżu | do 3 przed i 3 za tobą na torze (do wyboru), z oponami i energią; czerwone = okrążenie przed tobą, niebieskie = dublowane, żółte pole = poniżej 1 s |
 | Deska | bieg, prędkość, obroty, kontrolki (świecą, gdy coś działa), energia, bateria, TC, ABS, balans, mapa, stabilizatory |
 | Deska z oponami | deska i opony na jednym tle; domyślnie wyłączona, po włączeniu zastępuje te dwa osobne panele |
@@ -162,3 +162,5 @@ Głos: [Supertonic 3](https://github.com/supertone-inc/supertonic) firmy Superto
 Żarty są w `src/jokes.h`; po zmianie nagraj głos od nowa. Licencje składników folderu `ai` są w `installer/ai/LICENCJE.txt`.
 Rozumienie mowy: [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) firmy NVIDIA (CC BY 4.0), w wersji z projektu sherpa-onnx.
 Czcionka: [Barlow Condensed](https://github.com/jpt/barlow) (SIL OFL 1.1, treść w `src/fonts/OFL.txt`), przycięta do potrzebnych znaków.
+
+Znaczki marek: rysunki z [Simple Icons](https://simpleicons.org), złożone w czcionkę przez `tools/make_marki.py`. Logotypy są znakami towarowymi swoich właścicieli i służą tu tylko do rozpoznania auta. Overlay nie jest z tymi firmami powiązany.

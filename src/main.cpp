@@ -1495,7 +1495,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR args, int) {
     struct { ULONG version, mask, state; } eco{1, 1, 1};
     SetProcessInformation(GetCurrentProcess(), (PROCESS_INFORMATION_CLASS)4 /*ProcessPowerThrottling*/, &eco, sizeof eco);
 
-    for (int id : {10, 11, 12, 13, 14, 15}) {  // czcionki sa w exe, nic sie nie instaluje w systemie
+    for (int id : {10, 11, 12, 13, 14, 15, 16}) {  // czcionki sa w exe, nic sie nie instaluje w systemie
         const HRSRC r = FindResourceW(nullptr, MAKEINTRESOURCEW(id), RT_RCDATA);
         DWORD n = 0;
         if (r) AddFontMemResourceEx(LockResource(LoadResource(nullptr, r)), SizeofResource(nullptr, r), nullptr, &n);

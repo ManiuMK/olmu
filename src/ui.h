@@ -12,10 +12,10 @@ constexpr COLORREF WHITE = RGB(244, 246, 250), DIM = RGB(152, 158, 170), FAINT =
                    PURPLE = RGB(178, 96, 250), BLACK = RGB(14, 15, 18);
 extern COLORREF g_accent, g_me;  // kolor przewodni; kolor wiersza gracza
 
-enum Font { F_TITLE, F_SMALL, F_TEXT, F_NUM, F_BIG, F_HUGE, F_HEAD, F_MID, F_COUNT };
+enum Font { F_TITLE, F_SMALL, F_TEXT, F_NUM, F_BIG, F_HUGE, F_HEAD, F_MID, F_MARK, F_COUNT };  // F_MARK: logotypy marek
 constexpr struct { int size, weight, spacing; const wchar_t* face; } FONTS[F_COUNT] = {
     {11, FW_SEMIBOLD, 1, L"Barlow SemiBold"}, {13, FW_MEDIUM, 0, L"Barlow Medium"}, {14, FW_SEMIBOLD, 0, L"Barlow SemiBold"}, {17, FW_SEMIBOLD, 0, L"Barlow SemiBold"},
-    {38, FW_BOLD, 0, L"Barlow Condensed"},    {62, FW_BOLD, 0, L"Barlow Condensed"}, {12, FW_SEMIBOLD, 1, L"Barlow SemiBold"}, {23, FW_BOLD, 0, L"Barlow Condensed"}};
+    {38, FW_BOLD, 0, L"Barlow Condensed"},    {62, FW_BOLD, 0, L"Barlow Condensed"}, {12, FW_SEMIBOLD, 1, L"Barlow SemiBold"}, {23, FW_BOLD, 0, L"Barlow Condensed"}, {20, FW_NORMAL, 0, L"LMU Marki"}};
 enum : UINT { A_LEFT = DT_LEFT, A_CENTER = DT_CENTER, A_RIGHT = DT_RIGHT, A_CUT = DT_END_ELLIPSIS };
 
 struct PathData { int n, version; float x[1200], y[1200]; };  // NAN = przerwa w linii

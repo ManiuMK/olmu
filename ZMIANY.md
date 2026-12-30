@@ -1,5 +1,9 @@
 # Zmiany
 
+## 2.7.7
+
+- `Klasyfikacja` i `Auta w pobliżu`: znaczek marki zamiast trzech liter. Marki bez gotowego logotypu (na przykład Oreca, Lexus i Alpine) mają tabliczkę z dwiema literami.
+
 ## 2.7.6
 
 - `Klasyfikacja`: można wybrać, ilu kierowców pokazać z twojej klasy (od 1 do 14) i ilu z innych klas (od 0 do 3, zero je ukrywa).

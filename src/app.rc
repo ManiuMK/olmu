@@ -8,6 +8,7 @@
 13 RCDATA "fonts/barlow-condensed-bolditalic.ttf"
 14 RCDATA "fonts/barlow-wide-medium.ttf"
 15 RCDATA "fonts/barlow-wide-semibold.ttf"
+16 RCDATA "fonts/Marki.ttf"
 20 RCDATA "voice.pak"
 40 RCDATA "img/hero.jpg"
 41 RCDATA "img/tlo.jpg"

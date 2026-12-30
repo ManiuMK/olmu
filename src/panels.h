@@ -71,13 +71,20 @@ inline const CarX& carX(const Data& d, const LMUVehicleScoring* c) {
 }
 inline COLORREF veColor(double ve) { return ve < 0.08 ? RED : ve < 0.2 ? AMBER : DIM; }
 // Poczatek wiersza z autem: miejsce, numer w kolorze klasy, skrot marki.
+// Znaczek marki w polu 32 px: logotyp z czcionki ikon albo, gdy go nie mamy, tabliczka z literami.
+inline void brandMark(Scene& s, float x, float y, float h, const char* code, COLORREF ink) {
+    static const char* const LOGO[] = {"FER", "POR", "TOY", "BMW", "CAD", "AMR", "PEU", "LAM", "COR", "MCL", "FOR", "MER"};  // kolejnosc jak w tools/make_marki.py
+    static const struct { const char* code; const wchar_t* l; } PLATE[] = {{"LEX", L"LX"}, {"ALP", L"AL"}, {"GEN", L"GE"}, {"ORE", L"OR"}, {"LIG", L"LI"}, {"GIN", L"GI"}, {"DUQ", L"DU"}, {"ISO", L"IF"}, {"SCG", L"SC"}, {"VAN", L"VA"}, {"ADE", L"AD"}};
+    for (int i = 0; i < 12; i++) if (!strcmp(code, LOGO[i])) { s.text(x, y, 32, h, F_MARK, A_CENTER, ink, L"%lc", (wint_t)(0xE001 + i)); return; }
+    for (const auto& p : PLATE) if (!strcmp(code, p.code)) { s.rect(x + 4, y + (h - 15) / 2, 24, 15, ink, 4); s.text(x + 4, y + (h - 15) / 2, 25, 15, F_TITLE, A_CENTER, RGB(26, 28, 34), L"%ls", p.l); return; }
+}
 inline void carHead(Scene& s, const Data& d, const LMUVehicleScoring& c, float y, float h, int place, bool me) {
     wchar_t num[8]; carNumber(c, num);
     const CarX& x = carX(d, &c);
     s.text(6, y, 24, h, F_TEXT, A_RIGHT, WHITE, L"%d", place);
     s.rect(38, y + (h - 18) / 2, 36, 18, me ? WHITE : classLook(c.mVehicleClass).color, 4, me ? 60 : 255);
     s.text(38, y + (h - 18) / 2, 36, 18, F_TEXT, A_CENTER, WHITE, L"%ls", num[0] ? num + 1 : L"–");
-    s.text(79, y, 32, h, F_TITLE, A_CENTER, me ? WHITE : DIM, L"%hs", x.brand);
+    brandMark(s, 79, y, h, x.brand, me ? WHITE : RGB(205, 209, 217));
 }
 // Kara, boks albo rezygnacja: zwraca szerokosc zajeta z prawej.
 inline float carTag(Scene& s, const LMUVehicleScoring& c, float right, float y, float h) {
