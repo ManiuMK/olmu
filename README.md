@@ -130,14 +130,14 @@ W sekcji `[voice]`: `volume` 0-100, `pitch` ton głosu w półtonach (-8 do 8, z
 
 ## Kompilacja
 
-`./build.sh` (Linux/WSL: `apt install g++-mingw-w64-x86-64 nsis`). Potrzebne pliki spoza repozytorium:
+`./build.sh` (Linux/WSL: `apt install g++-mingw-w64-x86-64 nsis`). Nagrania `src/voice.pak` tworzy `tools/make_voice.py`. Potrzebne rzeczy spoza repozytorium:
 
-- `src/voice.pak` (nagrania): z najnowszego [wydania](https://github.com/ManiuMK/olmu/releases) albo z `tools/make_voice.py`,
 - `SHERPA=` folder `sherpa_onnx` z `pip download sherpa-onnx-core==2.0.4 --platform win_amd64 --only-binary=:all: --no-deps` (rozpakowany),
 - `BZIP2=` źródła bzip2 1.0.8.
 
 Test: `g++ -std=c++17 tests/test_logic.cpp -o t && ./t` (z głównego folderu).
-**Nowe wydanie:** zmień numer w `src/version.h`, zbuduj, a potem `./release.sh "co nowego"`. Overlaye same zaproponują aktualizację.
+**Nowe wydanie:** zmień numer w `src/version.h`, zbuduj, a potem `./release.sh "co nowego"` albo ręcznie na GitHubie: *Releases -> Draft a new release*,
+tag `v` + numer wersji (np. `v1.0.1`), plik `build/LMU-Overlay-Setup.exe` (nazwa musi zostać taka sama). Overlaye same zaproponują aktualizację.
 `tests/mock_lmu.cpp` udaje grę. Układ danych w `src/lmu_data.h` pochodzi z
 [pyLMUSharedMemory](https://github.com/TinyPedal/pyLMUSharedMemory) (licencja MIT, treść w `LICENSE-pyLMUSharedMemory.txt`).
 Głos: [Supertonic 3](https://github.com/supertone-inc/supertonic) firmy Supertone (kod MIT, model OpenRAIL-M), uruchamiany przez
