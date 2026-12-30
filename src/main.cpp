@@ -1500,6 +1500,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR args, int) {
         DWORD n = 0;
         if (r) AddFontMemResourceEx(LockResource(LoadResource(nullptr, r)), SizeofResource(nullptr, r), nullptr, &n);
     }
+    g_marks = marksWork();
 
     GetModuleFileNameW(nullptr, g_ini, MAX_PATH - 4);
     wcscpy(g_dir, g_ini);

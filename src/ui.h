@@ -16,6 +16,20 @@ enum Font { F_TITLE, F_SMALL, F_TEXT, F_NUM, F_BIG, F_HUGE, F_HEAD, F_MID, F_MAR
 constexpr struct { int size, weight, spacing; const wchar_t* face; } FONTS[F_COUNT] = {
     {11, FW_SEMIBOLD, 1, L"Barlow SemiBold"}, {13, FW_MEDIUM, 0, L"Barlow Medium"}, {14, FW_SEMIBOLD, 0, L"Barlow SemiBold"}, {17, FW_SEMIBOLD, 0, L"Barlow SemiBold"},
     {38, FW_BOLD, 0, L"Barlow Condensed"},    {62, FW_BOLD, 0, L"Barlow Condensed"}, {12, FW_SEMIBOLD, 1, L"Barlow SemiBold"}, {23, FW_BOLD, 0, L"Barlow Condensed"}, {20, FW_NORMAL, 0, L"LMU Marki"}};
+// Czy czcionka ze znaczkami naprawde dziala: Windows potrafi ja po cichu zamienic na inna i rysowac puste kwadraty.
+constexpr int MARKS = 12;
+inline bool marksWork() {
+    const HDC dc = CreateCompatibleDC(nullptr);
+    const HFONT f = CreateFontW(-20, 0, 0, 0, FW_NORMAL, 0, 0, 0, DEFAULT_CHARSET, 0, 0, ANTIALIASED_QUALITY, DEFAULT_PITCH, FONTS[F_MARK].face);
+    const HGDIOBJ old = SelectObject(dc, f);
+    wchar_t face[LF_FACESIZE] = L"", w[MARKS]; WORD g[MARKS] = {}; for (int i = 0; i < MARKS; i++) w[i] = (wchar_t)(0xE001 + i);
+    GetTextFaceW(dc, LF_FACESIZE, face);
+    bool ok = !wcscmp(face, FONTS[F_MARK].face) && GetGlyphIndicesW(dc, w, MARKS, g, GGI_MARK_NONEXISTING_GLYPHS) == MARKS;
+    for (WORD x : g) ok &= x != 0 && x != 0xFFFF;
+    SelectObject(dc, old); DeleteObject(f); DeleteDC(dc);
+    return ok;
+}
+inline bool g_marks = false;  // wynik marksWork() po wczytaniu czcionek; bez niej zamiast logotypow sa litery
 enum : UINT { A_LEFT = DT_LEFT, A_CENTER = DT_CENTER, A_RIGHT = DT_RIGHT, A_CUT = DT_END_ELLIPSIS };
 
 struct PathData { int n, version; float x[1200], y[1200]; };  // NAN = przerwa w linii

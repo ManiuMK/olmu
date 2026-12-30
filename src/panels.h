@@ -73,10 +73,13 @@ inline COLORREF veColor(double ve) { return ve < 0.08 ? RED : ve < 0.2 ? AMBER :
 // Poczatek wiersza z autem: miejsce, numer w kolorze klasy, skrot marki.
 // Znaczek marki w polu 32 px: logotyp z czcionki ikon albo, gdy go nie mamy, tabliczka z literami.
 inline void brandMark(Scene& s, float x, float y, float h, const char* code, COLORREF ink) {
-    static const char* const LOGO[] = {"FER", "POR", "TOY", "BMW", "CAD", "AMR", "PEU", "LAM", "COR", "MCL", "FOR", "MER"};  // kolejnosc jak w tools/make_marki.py
+    static const char* const LOGO[MARKS] = {"FER", "POR", "TOY", "BMW", "CAD", "AMR", "PEU", "LAM", "COR", "MCL", "FOR", "MER"};  // kolejnosc jak w tools/make_marki.py
     static const struct { const char* code; const wchar_t* l; } PLATE[] = {{"LEX", L"LX"}, {"ALP", L"AL"}, {"GEN", L"GE"}, {"ORE", L"OR"}, {"LIG", L"LI"}, {"GIN", L"GI"}, {"DUQ", L"DU"}, {"ISO", L"IF"}, {"SCG", L"SC"}, {"VAN", L"VA"}, {"ADE", L"AD"}};
-    for (int i = 0; i < 12; i++) if (!strcmp(code, LOGO[i])) { s.text(x, y, 32, h, F_MARK, A_CENTER, ink, L"%lc", (wint_t)(0xE001 + i)); return; }
-    for (const auto& p : PLATE) if (!strcmp(code, p.code)) { s.rect(x + 4, y + (h - 15) / 2, 24, 15, ink, 4); s.text(x + 4, y + (h - 15) / 2, 25, 15, F_TITLE, A_CENTER, RGB(26, 28, 34), L"%ls", p.l); return; }
+    for (int i = 0; i < MARKS && g_marks; i++) if (!strcmp(code, LOGO[i])) { s.text(x, y, 32, h, F_MARK, A_CENTER, ink, L"%lc", (wint_t)(0xE001 + i)); return; }
+    if (!code[0]) return;  // marki nie znamy
+    wchar_t two[3] = {(wchar_t)code[0], (wchar_t)code[1], 0};
+    for (const auto& p : PLATE) if (!strcmp(code, p.code)) wcscpy(two, p.l);
+    s.rect(x + 4, y + (h - 15) / 2, 24, 15, ink, 4); s.text(x + 4, y + (h - 15) / 2, 25, 15, F_TITLE, A_CENTER, RGB(26, 28, 34), L"%ls", two);
 }
 inline void carHead(Scene& s, const Data& d, const LMUVehicleScoring& c, float y, float h, int place, bool me) {
     wchar_t num[8]; carNumber(c, num);

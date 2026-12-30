@@ -1,5 +1,9 @@
 # Zmiany
 
+## 2.7.8
+
+- Naprawione puste kwadraty zamiast logotypów marek.
+
 ## 2.7.7
 
 - `Klasyfikacja` i `Auta w pobliżu`: znaczek marki zamiast trzech liter. Marki bez gotowego logotypu (na przykład Oreca, Lexus i Alpine) mają tabliczkę z dwiema literami.

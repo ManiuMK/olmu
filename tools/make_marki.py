@@ -25,13 +25,17 @@ for i, name in enumerate(MARKS):
     pen = TTGlyphPen(None)
     rec.replay(TransformPen(Cu2QuPen(pen, 1.0), (k, 0, 0, -k, W / 2 - k * (x0 + x1) / 2, MID + k * (y0 + y1) / 2)))
     glyphs[name] = pen.glyph(); cmap[0xE001 + i] = name
-order = [".notdef"] + MARKS
+glyphs["space"] = TTGlyphPen(None).glyph(); cmap[0x20] = "space"
+order = [".notdef", "space"] + MARKS
 fb = FontBuilder(1000, isTTF=True)
 fb.setupGlyphOrder(order); fb.setupCharacterMap(cmap); fb.setupGlyf(glyphs)
 fb.setupHorizontalMetrics({g: (W, getattr(fb.font["glyf"][g], "xMin", 0) or 0) for g in order})
 fb.setupHorizontalHeader(ascent=800, descent=-200)
-fb.setupNameTable({"familyName": "LMU Marki", "styleName": "Regular", "fullName": "LMU Marki", "psName": "LMUMarki"})
-fb.setupOS2(sTypoAscender=800, sTypoDescender=-200, usWinAscent=800, usWinDescent=200)
+# Komplet nazw 1-6: bez identyfikatora (3) i wersji (5) Windows w ogole nie wczytuje czcionki, choc Wine tak.
+fb.setupNameTable({"familyName": "LMU Marki", "styleName": "Regular", "uniqueFontIdentifier": "LMU Marki 1.0", "fullName": "LMU Marki", "version": "Version 1.000", "psName": "LMUMarki"})
+# Strony kodowe i zakresy jak w Barlow: bez nich Windows z polskim zestawem znakow po cichu bierze inna czcionke.
+fb.setupOS2(sTypoAscender=800, sTypoDescender=-200, usWinAscent=800, usWinDescent=200, version=4, fsSelection=0x40,
+            ulCodePageRange1=0x93, ulUnicodeRange1=0x7, ulUnicodeRange2=0x10000000)
 fb.setupPost()
 fb.save(f"{ROOT}/src/fonts/Marki.ttf")
 print("Marki.ttf:", os.path.getsize(f"{ROOT}/src/fonts/Marki.ttf"), "bajtow")

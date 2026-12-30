@@ -61,12 +61,13 @@ static void skrajne(Data& d) {  // najszersze wartosci, jakie moga sie trafic
 int wmain() {
     SetConsoleOutputCP(CP_UTF8);
     for (int id : {10, 11, 12, 13, 14, 15, 16}) { const HRSRC r = FindResourceW(nullptr, MAKEINTRESOURCEW(id), RT_RCDATA); DWORD n = 0; if (r) AddFontMemResourceEx(LockResource(LoadResource(nullptr, r)), SizeofResource(nullptr, r), nullptr, &n); else puts("brak czcionki"); }
+    g_marks = marksWork(); g_gdzie = "czcionka"; if (!g_marks) blad("znaczki marek nie dzialaja (Marki.ttf)");
     GetTempPathW(MAX_PATH - 40, g_dir); wcscat(g_dir, L"lmu-audyt\\"); CreateDirectoryW(g_dir, nullptr); _snwprintf(g_ini, MAX_PATH, L"%lsaudyt.ini", g_dir); DeleteFileW(g_ini); wcscpy(g_ai.dir, g_dir);
     loadSettings(); g_scale = 100;
     static Data d; static Scene s; Canvas c;
     makeDemo(g_demo); g_demo.layoutName = L"KWALIFIKACJE";
     for (int tryb = 0; tryb < 8; tryb++) {
-        makeDemo(d); d.layoutName = L"KWALIFIKACJE"; g_rawTyres = tryb == 4;
+        makeDemo(d); d.layoutName = L"KWALIFIKACJE"; g_rawTyres = tryb == 4; const bool znaczki = g_marks; if (tryb == 7) g_marks = false;  // litery zapasowe tez musza sie miescic
         g_own = tryb == 1 ? OWN_MAX : tryb == 3 ? 3 : tryb == 4 ? 1 : 0; g_others = tryb == 3 ? 1 : tryb == 4 ? 0 : OTHERS_MAX; g_side = tryb == 3 ? 1 : tryb == 4 ? 2 : REL_SIDE;
         if (tryb & 1) skrajne(d);
         if (tryb == 2) { d.v.race = false; d.v.st.ok = false; d.v.out.ok = false; d.info.mSession = 5; d.v.canFinishCalc = false; d.v.hasVe = false; d.v.timeLeft = -1; d.v.maxLaps = 60; d.t.mElectricBoostMotorState = 0; d.engine = ENG_OFF; d.v.hasDelta = false; }
@@ -83,6 +84,7 @@ int wmain() {
             if (s.n >= Scene::MAX) blad("za duzo elementow");
             c.resize(px(DEFS[i].w, k), px(DEFS[i].h, k), k); c.render(s, 200, false); if (k == 1.0) bmp(b, c.pixels(), c.width(), (int)s.h, true); nachodza();
         }
+        g_marks = znaczki;
     }
     fflush(stdout); g_inLauncher = true;
     // Launcher: kazda strona, takze z profilem o najdluzszej nazwie i pytaniami.
