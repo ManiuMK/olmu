@@ -197,7 +197,7 @@ constexpr int LAYOUTS = 3;
 constexpr struct { const wchar_t *key, *label, *title; } LAYOUT_DEF[LAYOUTS] = {
     {L"practice", L"Trening", L"TRENING"}, {L"qualify", L"Kwalifikacje", L"KWALIFIKACJE"}, {L"race", L"Wyścig", L"WYŚCIG"}};
 constexpr int SCALES[] = {75, 100, 125, 150, 200}, LAYOUT = 3;
-enum { ID_EDIT = 1, ID_EXIT, ID_RESET, ID_FOCUS, ID_AUTO, ID_COPY, ID_VOICE, ID_SPOTTER, ID_BEEP, ID_TEST, ID_RADIO, ID_WINVOICE, ID_PANEL = 100, ID_SCALE = 200, ID_LAYOUT = 300, ID_TONE = 400, ID_HUMOR = 500, ID_AIMODE = 520, ID_MODEL = 540, ID_KEY = 560, ID_AITEST, ID_TALK = 580, ID_LEARN, ID_UNLEARN, ID_EARS, ID_AIERR, ID_GETVOICE, ID_LOGIN, ID_UPDATE = 600, ID_AUTOUPDATE, ID_LAUNCHER = 620, ID_GAME, ID_AUTOSTART, ID_FOLDER, ID_SEND, ID_ACCENT = 630, ID_ASK = 640, ID_ME = 650, ID_NAV = 700, ID_SLIDE = 720, ID_PICK = 740, ID_THUMB = 760, ID_LAPS = 800 };
+enum { ID_EDIT = 1, ID_EXIT, ID_RESET, ID_FOCUS, ID_AUTO, ID_COPY, ID_VOICE, ID_SPOTTER, ID_BEEP, ID_TEST, ID_RADIO, ID_WINVOICE, ID_PANEL = 100, ID_SCALE = 200, ID_LAYOUT = 300, ID_TONE = 400, ID_HUMOR = 500, ID_AIMODE = 520, ID_MODEL = 540, ID_KEY = 560, ID_AITEST, ID_TALK = 580, ID_LEARN, ID_UNLEARN, ID_EARS, ID_AIERR, ID_GETVOICE, ID_LOGIN, ID_UPDATE = 600, ID_AUTOUPDATE, ID_LAUNCHER = 620, ID_GAME, ID_AUTOSTART, ID_FOLDER, ID_SEND, ID_ACCENT = 630, ID_ASK = 640, ID_ME = 650, ID_ALIGN = 660, ID_NAV = 700, ID_SLIDE = 720, ID_PICK = 740, ID_THUMB = 760, ID_LAPS = 800 };
 constexpr const wchar_t* HUMOR[] = {L"Poważny", L"Czasem zażartuje", L"Komik"};
 enum { AI_OFF, AI_KEY, AI_3LAPS, AI_LAP, AI_MODES };
 constexpr const wchar_t* AI_MODE[AI_MODES] = {L"Wyłączone", L"Tylko gdy pytam (rozmowa, Ctrl+Shift+F10)", L"Gdy pytam, co 3 okrążenia i na mecie", L"Gdy pytam, co okrążenie i na mecie"};
@@ -981,6 +981,45 @@ void noteLaps(const View& v, int session) {
     g_laps.push_back({v.hist[0].lap, v.hist[0].time, v.hist[0].ok});
 }
 
+// ---------- wyrownanie wzgledem ekranu ----------
+void tick();
+enum Align { AL_LEFT, AL_CENTER, AL_RIGHT, AL_TOP, AL_MIDDLE, AL_BOTTOM, ALIGNS };
+constexpr const wchar_t* ALIGN[ALIGNS] = {L"Do lewej", L"Środek w poziomie", L"Do prawej", L"Do góry", L"Środek w pionie", L"Do dołu"};
+static int g_target = -1;  // panel, na ktorym otwarto menu
+SIZE panelSize(int i) {    // to, co naprawde widac; niektore panele sa nizsze niz ich okno
+    static Scene s;
+    if (!g_demo.count) makeDemo(g_demo);
+    DEFS[i].build(s, g_live && !g_edit ? g_data : g_demo);
+    const double k = panelScale(i);
+    return {px(DEFS[i].w, k), px(s.h < DEFS[i].h ? s.h : DEFS[i].h, k)};
+}
+RECT screenOf(int x, int y, SIZE s) {  // monitor, na ktorym lezy srodek panelu
+    MONITORINFO mi{}; mi.cbSize = sizeof mi;
+    GetMonitorInfoW(MonitorFromPoint({x + s.cx / 2, y + s.cy / 2}, MONITOR_DEFAULTTONEAREST), &mi);
+    return mi.rcMonitor;
+}
+int alignedPos(Align a, const RECT& r, SIZE s) {
+    const int m = px(16, g_scale / 100.0);  // taki sam margines jak w domyslnym ukladzie
+    switch (a) {
+        case AL_LEFT: return r.left + m;
+        case AL_CENTER: return r.left + (r.right - r.left - s.cx) / 2;
+        case AL_RIGHT: return r.right - m - s.cx;
+        case AL_TOP: return r.top + m;
+        case AL_MIDDLE: return r.top + (r.bottom - r.top - s.cy) / 2;
+        default: return r.bottom - m - s.cy;
+    }
+}
+void alignPanel(int i, Align a) {
+    Place& p = place(i); const SIZE s = panelSize(i); const int v = alignedPos(a, screenOf(p.x, p.y, s), s);
+    (a < AL_TOP ? p.x : p.y) = v;
+    applySize(i); saveSettings(); tick();
+}
+// Przyciaganie przy przesuwaniu; zwraca, do czego sie przykleil (-1 = do niczego).
+int snap(int& v, bool vertical, const RECT& r, SIZE s, int reach) {
+    for (int a : {1, 0, 2}) { const int t = alignedPos((Align)(a + (vertical ? 3 : 0)), r, s); if (std::abs(v - t) <= reach) { v = t; return a; } }
+    return -1;
+}
+
 void setLayout(int k) {
     if (k == g_layout) return;
     g_layout = k;
@@ -1090,6 +1129,12 @@ void showMenu() {
     SetMenuDefaultItem(m, ID_LAUNCHER, FALSE);
     AppendMenuW(m, g_edit ? MF_CHECKED : 0, ID_EDIT, L"Tryb ustawiania\tCtrl+Shift+F9");
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
+    if (g_target >= 0) {
+        HMENU al = CreatePopupMenu();
+        for (int a = 0; a < ALIGNS; a++) { if (a == AL_TOP) AppendMenuW(al, MF_SEPARATOR, 0, nullptr); AppendMenuW(al, 0, ID_ALIGN + a, ALIGN[a]); }
+        AppendMenuW(m, MF_POPUP, (UINT_PTR)al, L"Wyrównaj ten panel do ekranu");
+        AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
+    }
     for (int i = 0; i < P_MENU; i++) AppendMenuW(m, place(i).enabled ? MF_CHECKED : 0, ID_PANEL + i, DEFS[i].label);
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
     for (int k = 0; k < LAYOUTS; k++) AppendMenuW(la, k == g_layout ? MF_CHECKED : 0, ID_LAYOUT + k, LAYOUT_DEF[k].label);
@@ -1182,6 +1227,7 @@ void command(int id) {
         talkAsk(u); g_launcher.redraw(); return;
     }
     g_launcher.redraw();
+    if (id >= ID_ALIGN && id < ID_ALIGN + ALIGNS) { if (g_target >= 0) alignPanel(g_target, (Align)(id - ID_ALIGN)); return; }
     if (id >= ID_ACCENT && id < ID_ACCENT + Launcher::ACCENTS) { g_accent = Launcher::ACCENT[id - ID_ACCENT]; for (auto& p : g_panel) p.stale = true; }
     else if (id >= ID_ME && id < ID_ME + Launcher::ACCENTS) { g_me = Launcher::MINE[id - ID_ME]; for (auto& p : g_panel) p.stale = true; }
     else if (id == ID_FOCUS) g_hideUnfocused = !g_hideUnfocused;
@@ -1259,12 +1305,22 @@ void command(int id) {
 }
 
 LRESULT CALLBACK panelProc(HWND h, UINT m, WPARAM w, LPARAM l) {
+    static SIZE held{}; static POINT grab{};
     int i = 0;
     while (i < P_COUNT && g_panel[i].hwnd != h) i++;
     switch (m) {
         case WM_CLOSE: PostMessageW(g_main, WM_CLOSE, 0, 0); return 0;  // zamkniecie panelu = zamkniecie calego overlaya
         case WM_NCHITTEST: return HTCAPTION;  // caly panel mozna przeciagac (mysz dostaje tylko w trybie ustawiania)
-        case WM_NCRBUTTONUP: showMenu(); return 0;
+        case WM_NCRBUTTONDOWN: return 0;  // inaczej system czeka tu na puszczenie przycisku i menu nigdy sie nie otwiera
+        case WM_NCRBUTTONUP: g_target = i < P_MENU ? i : -1; showMenu(); return 0;
+        case WM_ENTERSIZEMOVE: if (i < P_COUNT) { RECT r; GetWindowRect(h, &r); GetCursorPos(&grab); grab.x -= r.left; grab.y -= r.top; held = panelSize(i); } return 0;
+        case WM_MOVING: {
+            RECT& r = *(RECT*)l; POINT c; GetCursorPos(&c);
+            int x = c.x - grab.x, y = c.y - grab.y; const RECT m = screenOf(x, y, held);
+            snap(x, false, m, held, 8); snap(y, true, m, held, 8);
+            OffsetRect(&r, x - r.left, y - r.top);
+            return TRUE;
+        }
         case WM_NCLBUTTONDBLCLK: return 0;
         case WM_MOUSEACTIVATE: return MA_NOACTIVATE;
         case WM_MOUSEWHEEL:
@@ -1301,7 +1357,7 @@ LRESULT CALLBACK mainProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         case WM_UPDATE: onUpdate(w); return 0;
         case WM_COMMAND: command(LOWORD(w)); return 0;
         case WM_TRAY:
-            if (l == WM_RBUTTONUP) showMenu();
+            if (l == WM_RBUTTONUP) { g_target = -1; showMenu(); }
             else if (l == WM_LBUTTONUP) g_launcher.open();
             return 0;
         case WM_VOICE:

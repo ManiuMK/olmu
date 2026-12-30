@@ -1,5 +1,11 @@
 # Zmiany
 
+## 2.1.0
+
+- Wyrównywanie overlaya do ekranu: do lewej, środka i prawej oraz do góry, środka i dołu. Przyciski są na stronie `Układ ekranu`, a przy ustawianiu na prawdziwym ekranie w menu pod prawym przyciskiem.
+- Przeciągany overlay przyciąga się do środka i krawędzi ekranu.
+- Naprawione menu pod prawym przyciskiem na panelu w trybie ustawiania.
+
 ## 2.0.0
 
 - Zupełnie nowy wygląd overlayów: grafitowe panele, numery aut w kolorach klas, Twój wiersz na czerwono (kolor do wyboru).

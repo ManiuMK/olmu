@@ -23,7 +23,8 @@ i gdy sam włączysz „Żywe AI”.
 
 ![Launcher](docs/launcher.png)
 
-Strona `Overlaye` pokazuje podgląd każdego panelu, a `Układ ekranu` pozwala przesuwać je na miniaturze ekranu.
+Strona `Overlaye` pokazuje podgląd każdego panelu, a `Układ ekranu` pozwala przesuwać je na miniaturze ekranu i wyrównać do jego środka lub krawędzi.
+Przy ustawianiu na prawdziwym ekranie wyrównanie jest w menu pod prawym przyciskiem na panelu.
 
 ![Układ ekranu](docs/launcher-uklad.png)
 

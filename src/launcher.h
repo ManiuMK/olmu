@@ -31,7 +31,13 @@ constexpr const char* ICON[] = {
     "O12 12 8 O12 12 3 M12 4 12 9 M12 15 12 20 M4 12 9 12 M15 12 20 12",                // 18 opona
     "M7 3 5 8 5 19 19 19 19 8 17 3 7 3 M6 11 18 11 M8 15 9 15 M15 15 16 15",            // 19 auto
     "M7 16 5 13 7 10 11 8 15 9 18 11 19 14 17 16 7 16 M9 19 8 21 M13 19 12 21",         // 20 pogoda
-    "O12 12 8.5 O12 12 4 M12 3.5 12 12 18 6"};                                          // 21 radar
+    "O12 12 8.5 O12 12 4 M12 3.5 12 12 18 6",
+    "M4 4 4 20 M8 7 19 7 19 11 8 11 8 7 M8 14 14 14 14 18 8 18 8 14",                   // 22-27 wyrownanie: lewo, srodek, prawo, gora, srodek, dol
+    "M12 3 12 21 M6 7 18 7 18 11 6 11 6 7 M8.5 14 15.5 14 15.5 18 8.5 18 8.5 14",
+    "M20 4 20 20 M5 7 16 7 16 11 5 11 5 7 M10 14 16 14 16 18 10 18 10 14",
+    "M4 4 20 4 M7 8 11 8 11 19 7 19 7 8 M14 8 18 8 18 14 14 14 14 8",
+    "M3 12 21 12 M7 6 11 6 11 18 7 18 7 6 M14 8.5 18 8.5 18 15.5 14 15.5 14 8.5",
+    "M4 20 20 20 M7 5 11 5 11 16 7 16 7 5 M14 10 18 10 18 16 14 16 14 10"};                                          // 21 radar
 
 class Launcher {
 public:
@@ -74,7 +80,7 @@ private:
     enum F { HERO, H1, NUM, H2, BODY, SMALL, LABEL, FONTS_ };
     struct Hit { float x, y, w, h; int id; };
     int page_ = HOME, hover_ = 0, drag_ = 0, pick_ = P_STAND; bool back_ = false, told_ = false, tracking_ = false;
-    int grabX_ = 0, grabY_ = 0;
+    int grabX_ = 0, grabY_ = 0, guideX_ = -1, guideY_ = -1;  // guide: do czego przykleil sie przesuwany panel
     double k_ = 1; UINT dpi_ = 96;
     HFONT font_[FONTS_] = {}; int gap_[FONTS_] = {}; HWND edit_ = nullptr; HBRUSH editBg_ = nullptr;
     HDC dc_ = nullptr; HBITMAP bmp_ = nullptr; DWORD* px_ = nullptr; int w_ = 0, h_ = 0;
@@ -503,6 +509,12 @@ private:
     float sx_ = 0, sy_ = 0, sw_ = 0; double mini_ = 1;  // miniatura: polozenie, szerokosc i skala wzgledem ekranu
     void screen() {
         head(L"UKŁAD EKRANU", L"Przeciągnij overlay myszą, kółkiem zmień jego rozmiar. Zmiany działają od razu.");
+        const bool any = place(pick_).enabled; wchar_t at[80]; _snwprintf(at, 80, any ? L"WYRÓWNAJ: %ls" : L"KLIKNIJ OVERLAY, ŻEBY GO WYRÓWNAĆ", info(pick_).name); at[79] = 0;
+        text(R - 420, 50, 420, 20, LABEL, any ? WHITE : DIM, at, DT_SINGLELINE | DT_VCENTER | DT_RIGHT);
+        for (int a = 0; a < ALIGNS; a++) {
+            const float bx = R - (ALIGNS - a) * 44.f - (a < AL_TOP ? 10 : 0) + 4; const bool h = any && hit(bx, 74, 40, 36, ID_ALIGN + a);
+            box(bx, 74, 40, 36, 3, h ? HOVER : CARD2, any ? 255 : 120); icon(bx + 9, 81, 22, 22 + a, h ? g_accent : any ? WHITE : FAINT, 1.7f);
+        }
         const float y0 = sessions(124); const int mw = GetSystemMetrics(SM_CXSCREEN), mh = GetSystemMetrics(SM_CYSCREEN);
         sw_ = min((float)CW, (H - 74 - y0) * mw / mh); const float sh = sw_ * mh / mw; sx_ = L + (CW - sw_) / 2; sy_ = y0; mini_ = sw_ * k_ / mw;
         box(sx_ - 4, sy_ - 4, sw_ + 8, sh + 8, 5, HOVER); tintHero();
@@ -514,6 +526,11 @@ private:
             std::fill(px_ + (size_t)y * w_ + X(sx_), px_ + (size_t)y * w_ + X(sx_ + sw_), conv(c));
         }
         for (int i = -5; i < 6; i++) seg(sx_ + sw_ / 2 + i * 7.f, sy_ + sh * .46f, sx_ + sw_ / 2 + i * sw_ / 11, sy_ + sh - 2, i % 5 ? .8f : 2.5f, WHITE, i % 5 ? 22 : 90);
+        if (drag_ >= ID_THUMB) {  // linie pomocnicze
+            const float cx = sx_ + sw_ * (guideX_ == 0 ? .008f : guideX_ == 1 ? .5f : .992f), cy = sy_ + sh * (guideY_ == 0 ? .015f : guideY_ == 1 ? .5f : .985f);
+            if (guideX_ >= 0) seg(cx, sy_, cx, sy_ + sh, 1.6f, g_accent);
+            if (guideY_ >= 0) seg(sx_, cy, sx_ + sw_, cy, 1.6f, g_accent);
+        }
         for (int i = 0; i < P_MENU; i++) {
             if (!place(i).enabled) continue;
             const double k = panelScale(i) * mini_; const int w = max(1, (int)(DEFS[i].w * k)), h = max(1, (int)(DEFS[i].h * k));
@@ -522,6 +539,7 @@ private:
             const int x = X(sx_) + (int)(place(i).x * mini_), y = X(sy_) + (int)(place(i).y * mini_);
             blend(thumb_[i], x, y);
             const float fx = (float)(x / k_), fy = (float)(y / k_), fw = (float)(thumb_[i].width() / k_), fh = (float)(thumb_[i].height() / k_);
+            if (i == pick_) { seg(fx, fy, fx + fw, fy, 1, WHITE, 150); seg(fx, fy + fh, fx + fw, fy + fh, 1, WHITE, 150); seg(fx, fy, fx, fy + fh, 1, WHITE, 150); seg(fx + fw, fy, fx + fw, fy + fh, 1, WHITE, 150); }
             if (hit(fx, fy, fw, fh, ID_THUMB + i) || drag_ == ID_THUMB + i) {
                 seg(fx, fy, fx + fw, fy, 2, g_accent); seg(fx, fy + fh, fx + fw, fy + fh, 2, g_accent); seg(fx, fy, fx, fy + fh, 2, g_accent); seg(fx + fw, fy, fx + fw, fy + fh, 2, g_accent);
                 wchar_t b[64]; _snwprintf(b, 64, L"%ls  %d%%", info(i).name, place(i).size); const float tw = wide(LABEL, b) + 20, ty = fy > sy_ + 26 ? fy - 25 : fy + fh + 3;
@@ -696,6 +714,8 @@ private:
             const int i = drag_ - ID_THUMB; Place& p = place(i);
             p.x = (int)std::floor(((mx - grabX_) - X(sx_)) / mini_ / 5 + .5) * 5; p.y = (int)std::floor(((my - grabY_) - X(sy_)) / mini_ / 5 + .5) * 5;
             p.x = (int)clampd(p.x, -DEFS[i].w * panelScale(i) / 2, GetSystemMetrics(SM_CXSCREEN) - DEFS[i].w * panelScale(i) / 2); p.y = (int)clampd(p.y, 0, GetSystemMetrics(SM_CYSCREEN) - 30);
+            const SIZE s = panelSize(i); const RECT m{0, 0, GetSystemMetrics(SM_CXSCREEN), GetSystemMetrics(SM_CYSCREEN)};
+            guideX_ = snap(p.x, false, m, s, (int)(7 / mini_)); guideY_ = snap(p.y, true, m, s, (int)(7 / mini_));
             redraw(); return;
         }
         for (const Hit& h : hits_) if (h.id == drag_) {
@@ -708,7 +728,7 @@ private:
         redraw();
     }
     void drop() {
-        const int id = drag_; drag_ = 0;
+        const int id = drag_; drag_ = 0; guideX_ = guideY_ = -1;
         if (id == ID_SLIDE) g_voice.say(L"Radio działa. Słyszę cię dobrze.", false, g_main, WM_VOICE);
         else if (id == ID_SLIDE + 2) applySize(pick_);
         else if (id >= ID_THUMB) applySize(id - ID_THUMB);
@@ -748,6 +768,7 @@ private:
                 else if (id >= ID_PICK) { pick_ = id - ID_PICK; redraw(); }
                 else if (id >= ID_SLIDE) { drag_ = id; SetCapture(h); slide(mx, my); }
                 else if (id >= ID_NAV) go(id - ID_NAV);
+                else if (id >= ID_ALIGN && id < ID_ALIGN + ALIGNS) { alignPanel(pick_, (Align)(id - ID_ALIGN)); redraw(); }
                 else if (id) { PostMessageW(g_main, WM_COMMAND, id, 0); if (page_ == TALK) SetFocus(edit_); }
                 return 0;
             }
