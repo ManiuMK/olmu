@@ -1,5 +1,9 @@
 # Zmiany
 
+## 2.7.0
+
+- Telemetrię można rozdzielić na dwa overlaye, `Wykres` i `Inputy`, i połączyć z powrotem: przycisk na stronie `Overlaye` albo menu pod prawym przyciskiem. Osobne inputy pokazują procenty i skręt kierownicy.
+
 ## 2.6.1
 
 - Poprawione położenie napisów wersalikami w launcherze i overlayach: na Windowsie były przesunięte w prawo, a długie wystawały z przycisków (błąd poprawki z 2.4.1).

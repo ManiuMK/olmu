@@ -44,7 +44,10 @@ constexpr const char* ICON[] = {
     "M4 20 8 19 19 8 16 5 5 16 4 20 M14 7 17 10",                                       // 31 zmien nazwe
     "M4 7 20 7 M9 7 9 4 15 4 15 7 M6 7 7 20 17 20 18 7 M10 11 10 16 M14 11 14 16",      // 32 usun
     "M5 4 17 4 17 16 5 16 5 4 M8 20 20 20 20 8 M8 8 14 8 M8 12 12 12",                  // 33 profil
-    "M6 9 12 15 18 9"};                                                                 // 34 rozwin                                          // 21 radar
+    "M6 9 12 15 18 9",                                                                  // 34 rozwin
+    "M4 5 10 5 10 19 4 19 4 5 M14 5 20 5 20 19 14 19 14 5",                             // 35 rozdziel
+    "M3 18 8 8 12 14 16 5 21 12",                                                       // 36 wykres
+    "M5 20 5 11 M12 20 12 5 M19 20 19 14"};                                             // 37 slupki                                          // 21 radar
 
 class Launcher {
 public:
@@ -502,18 +505,20 @@ private:
     static const Info* group(int g, const wchar_t*& title, int& n) {
         static const Info A[] = {{P_MAIN, 8, L"Delta i flagi", L"Różnica do najlepszego okrążenia, przewidywany czas, flagi i kary."}, {P_DASH, 0, L"Deska", L"Bieg, prędkość, obroty, kontrolki, energia, bateria i ustawienia z kierownicy."},
                                  {P_COMBO, 18, L"Deska z oponami", L"Deska i opony w jednym. Włączenie wyłącza te dwa osobne, wyłączenie je przywraca."},
-                                 {P_INPUT, 6, L"Pedały", L"Przebieg gazu, hamulca i kierownicy z ostatnich sekund."}, {P_LIFT, 17, L"Pasek LIFT", L"Odlicza metry do puszczenia gazu. Widać go tylko, gdy oszczędzanie skreśla postój."}};
+                                 {P_INPUT, 36, L"Telemetria", L"Wykres pedałów i kierownicy razem z inputami."}, {P_TRACE, 36, L"Wykres", L"Przebieg gazu, hamulca i kierownicy z ostatnich sekund."},
+                                 {P_BARS, 37, L"Inputy", L"Sprzęgło, hamulec i gaz w procentach oraz skręt kierownicy."}, {P_LIFT, 17, L"Pasek LIFT", L"Odlicza metry do puszczenia gazu. Widać go tylko, gdy oszczędzanie skreśla postój."}};
         static const Info B[] = {{P_SESSION, 8, L"Sesja", L"Czas do końca, pozycja w klasie i ogólnie, okrążenie, limity toru i godzina."}, {P_STAND, 10, L"Klasyfikacja", L"Wszystkie klasy: awans od startu, opony, energia, czasy, strata i odstęp."}, {P_REL, 19, L"Auta w pobliżu", L"Kto jest przed i za Tobą, z oponami, energią, karami i odstępem."},
                                  {P_RADAR, 21, L"Radar", L"Auta tuż obok, widziane z góry. Pojawia się, gdy ktoś jest blisko."}, {P_PITOUT, 7, L"Po postoju", L"Na której pozycji i między kim wyjedziesz, gdybyś teraz zjechał do boksu."}};
         static const Info C[] = {{P_FUEL, 9, L"Paliwo i energia", L"Zużycie, zasięg, ile dolać do mety i ile oszczędzić na okrążenie więcej."}, {P_STRAT, 7, L"Strategia", L"Kiedy zjechać, co ustawić w boksie, fuel ratio i cel oszczędzania."},
                                  {P_TYRES, 18, L"Opony", L"Temperatury, zużycie na okrążenie, stan na mecie, ciśnienie i hamulce."}, {P_DAMAGE, 16, L"Uszkodzenia", L"Wgniecenia, aerodynamika i zawieszenie. Widać je dopiero, gdy są."}};
         static const Info D[] = {{P_MAP, 11, L"Mapa toru", L"Wszystkie auta na torze. Mapa uczy się z pierwszego okrążenia."}, {P_LAPS, 8, L"Okrążenia i sektory", L"Bieżący czas, sektory w kolorach i historia okrążeń ze zużyciem."}, {P_WEATHER, 20, L"Pogoda", L"Temperatury, deszcz, przyczepność i prognoza na sesję."}};
-        static const struct { const Info* p; int n; const wchar_t* t; } G[GROUPS] = {{A, 5, L"JAZDA"}, {B, 5, L"WYŚCIG"}, {C, 4, L"AUTO"}, {D, 3, L"TOR"}};
+        static const struct { const Info* p; int n; const wchar_t* t; } G[GROUPS] = {{A, 7, L"JAZDA"}, {B, 5, L"WYŚCIG"}, {C, 4, L"AUTO"}, {D, 3, L"TOR"}};
         title = G[g].t; n = G[g].n; return G[g].p;
     }
     public:
     static const Info& info(int p) { const wchar_t* t; int n; for (int g = 0; g < GROUPS; g++) { const Info* i = group(g, t, n); for (int k = 0; k < n; k++) if (i[k].p == p) return i[k]; } return *group(0, t, n); }
 private:
+    void fixPick() { if (!exists(pick_)) pick_ = pick_ == P_INPUT ? P_TRACE : P_INPUT; }  // po rozdzieleniu lub polaczeniu telemetrii
     float sessions(float y) {
         float x = L;
         for (int i = 0; i < LAYOUTS; i++) x = choice(x, y, LAYOUT_DEF[i].title, i == g_layout, ID_LAYOUT + i, 128);
@@ -525,20 +530,22 @@ private:
         return y + 44;
     }
     void overlays() {
-        head(L"OVERLAYE", L"Wybierz, co widać na torze. Każda sesja ma własny zestaw.");
+        fixPick(); head(L"OVERLAYE", L"Wybierz, co widać na torze. Każda sesja ma własny zestaw.");
         const float y0 = sessions(124), lw = 262;
         box(L, y0, lw, H - 28 - y0, 4, CARD, 236);
         float y = y0 + 10;
         for (int g = 0; g < GROUPS; g++) {
             const wchar_t* t; int n; const Info* in = group(g, t, n);
             text(L + 16, y, 200, 20, LABEL, FAINT, t); y += 22;
-            for (int i = 0; i < n; i++, y += 28) {
-                const bool on = in[i].p == pick_, h = hit(L + 6, y, lw - 12, 27, ID_PICK + in[i].p), en = place(in[i].p).enabled;
-                if (on || h) box(L + 6, y, lw - 12, 27, 3, on ? CARD2 : HOVER, on ? 255 : 120);
-                if (on) box(L + 6, y, 3, 27, 0, g_accent);
-                icon(L + 18, y + 5, 18, in[i].ic, on ? g_accent : en ? DIM : FAINT, 1.6f);
-                text(L + 46, y, lw - 90, 27, BODY, on ? WHITE : en ? RGB(200, 207, 218) : FAINT, in[i].name);
-                box(L + lw - 28, y + 10, 8, 8, 4, en ? GREEN : HOVER);
+            for (int i = 0; i < n; i++) {
+                if (!exists(in[i].p)) continue;
+                const bool on = in[i].p == pick_, h = hit(L + 6, y, lw - 12, 25, ID_PICK + in[i].p), en = place(in[i].p).enabled;
+                if (on || h) box(L + 6, y, lw - 12, 25, 3, on ? CARD2 : HOVER, on ? 255 : 120);
+                if (on) box(L + 6, y, 3, 25, 0, g_accent);
+                icon(L + 18, y + 4, 18, in[i].ic, on ? g_accent : en ? DIM : FAINT, 1.6f);
+                text(L + 46, y, lw - 90, 25, BODY, on ? WHITE : en ? RGB(200, 207, 218) : FAINT, in[i].name);
+                box(L + lw - 28, y + 9, 8, 8, 4, en ? GREEN : HOVER);
+                y += 26;
             }
             y += 3;
         }
@@ -556,6 +563,7 @@ private:
         const float by = y0 + ph + 12;
         box(px, by, pw, H - 28 - by, 4, CARD, 236);
         icon(px + 18, by + 17, 26, c.ic, g_accent, 2); text(px + 56, by + 10, 400, 24, H2, WHITE, c.name); text(px + 56, by + 34, pw - 140, 20, SMALL, DIM, c.about);
+        if (pick_ == P_INPUT || pick_ == P_TRACE || pick_ == P_BARS) { const wchar_t* t = place(P_INPUT).split ? L"POŁĄCZ" : L"ROZDZIEL"; const float w = wide(LABEL, t) + 58; button(px + pw - 86 - w, by + 13, t, ID_SPLIT, false, w, 35); }
         hit(px + pw - 70, by + 14, 60, 32, ID_PANEL + pick_); knob(px + pw - 58, by + 19, place(pick_).enabled);
         box(px + 16, by + 66, pw - 32, 1, 0, HAIR);
         slider(px + 18, by + 74, pw - 36, L"Rozmiar tego overlaya", place(pick_).size, 50, 200, ID_SLIDE + 2);
@@ -568,7 +576,7 @@ private:
     // ---- uklad ekranu ----
     float sx_ = 0, sy_ = 0, sw_ = 0; double mini_ = 1;  // miniatura: polozenie, szerokosc i skala wzgledem ekranu
     void screen() {
-        head(L"UKŁAD EKRANU", L"Przeciągnij overlay, kółkiem zmień rozmiar, a za lewą lub prawą krawędź rozciągnij.");
+        fixPick(); head(L"UKŁAD EKRANU", L"Przeciągnij overlay, kółkiem zmień rozmiar, a za lewą lub prawą krawędź rozciągnij.");
         const bool any = place(pick_).enabled; wchar_t at[80]; _snwprintf(at, 80, any ? L"WYRÓWNAJ: %ls" : L"KLIKNIJ OVERLAY, ŻEBY GO WYRÓWNAĆ", info(pick_).name); at[79] = 0;
         text(R - 420, 50, 420, 20, LABEL, any ? WHITE : DIM, at, DT_SINGLELINE | DT_VCENTER | DT_RIGHT);
         for (int a = 0; a < ALIGNS; a++) {
@@ -593,7 +601,7 @@ private:
         }
         int tag = -1; float tagX = 0, tagY = 0;  // podpis pod mysza rysujemy na koncu, zeby nic go nie zaslonilo
         for (int i = 0; i < P_MENU; i++) {
-            if (!place(i).enabled) continue;
+            if (!place(i).enabled || !exists(i)) continue;
             const double k = panelScale(i) * mini_; const int w = max(1, (int)(panelW(i) * k)), h = max(1, (int)(DEFS[i].h * k));
             const int key = w * 4096 + h + g_opacity * 1000003 + (int)(g_accent * 31);
             if (key != thumbKey_[i]) { thumbKey_[i] = key; buildPanel(i, scene_, demo()); thumb_[i].resize(w, h, k); thumb_[i].render(scene_, (BYTE)(g_opacity * 255 / 100), false); }

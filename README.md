@@ -47,7 +47,7 @@ do `%LOCALAPPDATA%\Programs\LMU Overlay`.
 | Auta w pobliżu | 3 przed i 3 za tobą na torze, z oponami i energią; czerwone = okrążenie przed tobą, niebieskie = dublowane, żółte pole = poniżej 1 s |
 | Deska | bieg, prędkość, obroty, kontrolki (świecą, gdy coś działa), energia, bateria, TC, ABS, balans, mapa, stabilizatory |
 | Deska z oponami | deska i opony na jednym tle; domyślnie wyłączona, po włączeniu zastępuje te dwa osobne panele |
-| Pedały | wykres gazu, hamulca i kierownicy; żółty hamulec = działa ABS |
+| Telemetria | wykres gazu, hamulca i kierownicy razem z inputami; żółty hamulec = działa ABS. Przycisk `Rozdziel` robi z niej dwa panele: wykres oraz inputy z procentami i skrętem kierownicy |
 | Paliwo i energia | ile zostało, zużycie średnie i ostatnie, zasięg, ile dolać do mety, cel zużycia na okrążenie lub dwa więcej |
 | Strategia | (wyścig) kiedy boks, co ustawić w menu pitstopu, fuel ratio, czas postoju, pozycja po nim, cel oszczędzania |
 | Opony | 3 temperatury bieżnika, temperatura karkasu, zużycie na okrążenie i **stan na mecie**, ciśnienie, hamulce, mieszanka |

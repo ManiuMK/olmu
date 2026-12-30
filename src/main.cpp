@@ -149,7 +149,7 @@ public:
 };
 
 // ---------- panele i okna ----------
-enum { P_MAIN, P_LIFT, P_STAND, P_REL, P_DASH, P_INPUT, P_FUEL, P_STRAT, P_TYRES, P_LAPS, P_MAP, P_WEATHER, P_RADAR, P_DAMAGE, P_PITOUT, P_SESSION, P_COMBO, P_HINT, P_COUNT };
+enum { P_MAIN, P_LIFT, P_STAND, P_REL, P_DASH, P_INPUT, P_FUEL, P_STRAT, P_TYRES, P_LAPS, P_MAP, P_WEATHER, P_RADAR, P_DAMAGE, P_PITOUT, P_SESSION, P_COMBO, P_TRACE, P_BARS, P_HINT, P_COUNT };
 constexpr int P_MENU = P_HINT;  // tyle paneli jest w menu; podpowiedz widac tylko przy ustawianiu
 struct PanelDef {
     const wchar_t *key, *label;
@@ -175,6 +175,8 @@ constexpr PanelDef DEFS[P_COUNT] = {
     {L"pitout", L"Po postoju (gdy czeka cię boks)", 330, 124, 16, 702, 500, buildPitOut},
     {L"session", L"Sesja: czas, pozycja, okrążenie", 500, 66, 16, 16, 500, buildSession},
     {L"combo", L"Deska z oponami (zamiast dwóch osobnych)", 690, 238, 424, 826, 0, buildCombo},
+    {L"trace", L"Telemetria: sam wykres", 330, 108, 1126, 743, 0, buildTrace},
+    {L"bars", L"Telemetria: same inputy", 104, 108, 1462, 743, 0, buildBars},
     {L"hint", L"", 500, 138, 710, 440, 0, buildHint},
 };
 
@@ -196,13 +198,14 @@ struct Panel {
 // ---------- aplikacja ----------
 constexpr UINT WM_TRAY = WM_APP + 1, WM_VOICE = WM_APP + 2, WM_AI = WM_APP + 3, WM_UPDATE = WM_APP + 4;
 // Osobny uklad paneli na trening, kwalifikacje i wyscig.
-struct Place { bool enabled; int x, y, size, wide = 100; };  // size: caly panel, wide: sama szerokosc (w procentach)
+struct Place { bool enabled; int x, y, size, wide = 100; bool split = false; };  // split: tylko telemetria, wykres i inputy osobno
+  // size: caly panel, wide: sama szerokosc (w procentach)
 constexpr int WIDE_MAX = 250;
 constexpr int LAYOUTS = 3;
 constexpr struct { const wchar_t *key, *label, *title; } LAYOUT_DEF[LAYOUTS] = {
     {L"practice", L"Trening", L"TRENING"}, {L"qualify", L"Kwalifikacje", L"KWALIFIKACJE"}, {L"race", L"Wyścig", L"WYŚCIG"}};
 constexpr int SCALES[] = {75, 100, 125, 150, 200}, LAYOUT = 3;
-enum { ID_EDIT = 1, ID_EXIT, ID_RESET, ID_FOCUS, ID_AUTO, ID_COPY, ID_VOICE, ID_SPOTTER, ID_BEEP, ID_TEST, ID_RADIO, ID_WINVOICE, ID_PANEL = 100, ID_SCALE = 200, ID_LAYOUT = 300, ID_PROFILE = 320, ID_PNEW = 345, ID_PREN, ID_PDEL, ID_PMENU, ID_ASK_OK, ID_ASK_NO, ID_TONE = 400, ID_HUMOR = 500, ID_AIMODE = 520, ID_MODEL = 540, ID_KEY = 560, ID_AITEST, ID_TALK = 580, ID_LEARN, ID_UNLEARN, ID_EARS, ID_AIERR, ID_GETVOICE, ID_LOGIN, ID_UPDATE = 600, ID_AUTOUPDATE, ID_LAUNCHER = 620, ID_GAME, ID_AUTOSTART, ID_FOLDER, ID_SEND, ID_ACCENT = 630, ID_ASK = 640, ID_ME = 650, ID_ALIGN = 660, ID_MENU = 670, ID_DONE, ID_PLAIN, ID_NAV = 700, ID_SLIDE = 720, ID_PICK = 740, ID_THUMB = 760, ID_LAPS = 800, ID_EDGE = 900 };
+enum { ID_EDIT = 1, ID_EXIT, ID_RESET, ID_FOCUS, ID_AUTO, ID_COPY, ID_VOICE, ID_SPOTTER, ID_BEEP, ID_TEST, ID_RADIO, ID_WINVOICE, ID_PANEL = 100, ID_SCALE = 200, ID_LAYOUT = 300, ID_PROFILE = 320, ID_PNEW = 345, ID_PREN, ID_PDEL, ID_PMENU, ID_ASK_OK, ID_ASK_NO, ID_TONE = 400, ID_HUMOR = 500, ID_AIMODE = 520, ID_MODEL = 540, ID_KEY = 560, ID_AITEST, ID_TALK = 580, ID_LEARN, ID_UNLEARN, ID_EARS, ID_AIERR, ID_GETVOICE, ID_LOGIN, ID_UPDATE = 600, ID_AUTOUPDATE, ID_LAUNCHER = 620, ID_GAME, ID_AUTOSTART, ID_FOLDER, ID_SEND, ID_ACCENT = 630, ID_ASK = 640, ID_ME = 650, ID_ALIGN = 660, ID_MENU = 670, ID_DONE, ID_PLAIN, ID_SPLIT, ID_NAV = 700, ID_SLIDE = 720, ID_PICK = 740, ID_THUMB = 760, ID_LAPS = 800, ID_EDGE = 900 };
 constexpr const wchar_t* HUMOR[] = {L"Poważny", L"Czasem zażartuje", L"Komik"};
 enum { AI_OFF, AI_KEY, AI_3LAPS, AI_LAP, AI_MODES };
 constexpr const wchar_t* AI_MODE[AI_MODES] = {L"Wyłączone", L"Tylko gdy pytam (rozmowa, Ctrl+Shift+F10)", L"Gdy pytam, co 3 okrążenia i na mecie", L"Gdy pytam, co okrążenie i na mecie"};
@@ -276,6 +279,8 @@ void iniStr(const wchar_t* sec, const wchar_t* key, const wchar_t* fmt, ...) {
 }
 
 Place& place(int i) { return g_place[g_layout][i]; }
+// Telemetria jest albo jednym panelem, albo dwoma; tego drugiego wariantu nie ma wtedy nigdzie na listach.
+bool exists(int i) { const bool split = place(P_INPUT).split; return i == P_INPUT ? !split : i == P_TRACE || i == P_BARS ? split : true; }
 double panelScale(int i) { return g_scale / 100.0 * place(i).size / 100.0; }
 double panelW(int i) { return DEFS[i].w * place(i).wide / 100.0; }  // szerokosc po rozciagnieciu, przed skala
 void buildPanel(int i, Scene& s, const Data& d) { DEFS[i].build(s, d); s.stretch(place(i).wide / 100.f); }
@@ -291,9 +296,9 @@ void saveLook() {
     iniStr(L"overlay", L"auto_layout", L"%d", g_autoLayout);
     for (int k = 0; k < LAYOUTS; k++) for (int i = 0; i < P_MENU; i++) {
         const Place& p = g_place[k][i];
-        wchar_t sec[40], b[120]; _snwprintf(sec, 40, L"%ls.%ls", LAYOUT_DEF[k].key, DEFS[i].key);
-        const int n = _snwprintf(b, 118, L"enabled=%d\nx=%d\ny=%d\nsize=%d\nwidth=%d\n", p.enabled, p.x, p.y, p.size, p.wide);
-        if (n <= 0 || n >= 118) continue;
+        wchar_t sec[40], b[140]; _snwprintf(sec, 40, L"%ls.%ls", LAYOUT_DEF[k].key, DEFS[i].key);
+        const int n = _snwprintf(b, 138, i == P_INPUT ? L"enabled=%d\nx=%d\ny=%d\nsize=%d\nwidth=%d\nsplit=%d\n" : L"enabled=%d\nx=%d\ny=%d\nsize=%d\nwidth=%d\n", p.enabled, p.x, p.y, p.size, p.wide, p.split);
+        if (n <= 0 || n >= 138) continue;
         for (int c = 0; c < n; c++) if (b[c] == L'\n') b[c] = 0;  // cala sekcja naraz: kilka razy mniej zapisow na dysk
         b[n] = 0;
         WritePrivateProfileSectionW(sec, b, g_iniAt);
@@ -363,6 +368,7 @@ bool loadLook() {  // true = zapis ze starszego wygladu: polozenia ustawione od 
             wchar_t sec[40]; _snwprintf(sec, 40, L"%ls.%ls", LAYOUT_DEF[g_layout].key, DEFS[i].key);
             const bool on = iniGet(DEFS[i].key, L"enabled", i != P_COMBO) && !(i == P_STRAT && g_layout != 2);  // strategia ma sens w wyscigu
             place(i).enabled = i == P_HINT || iniGet(sec, L"enabled", on) != 0;
+            place(i).split = i == P_INPUT && iniGet(sec, L"split", 0) != 0;
             place(i).wide = i == P_HINT || fresh ? 100 : (int)clampd(iniGet(sec, L"width", 100), 100, WIDE_MAX);
             place(i).size = i == P_HINT || fresh ? 100 : (int)clampd(iniGet(sec, L"size", iniGet(DEFS[i].key, L"size", 100)), 50, 200);
         }
@@ -507,7 +513,7 @@ void makeDemo(Data& d) {
         w.mOptimalTemp = 87; w.mCompoundType = 1; v.wearLap[i] = 1.3 + i * 0.2;
         for (int k = 0; k < 3; k++) w.mTemperature[k] = temp[i] + 273.15 + (k - 1) * 9;
     }
-    t.mGear = 5; t.mEngineRPM = 7420; t.mEngineMaxRPM = 8500; t.mLocalVel.z = -66.4; t.mUnfilteredThrottle = 0.86;
+    t.mGear = 5; t.mEngineRPM = 7420; t.mEngineMaxRPM = 8500; t.mLocalVel.z = -66.4; t.mUnfilteredThrottle = 0.86; t.mUnfilteredSteering = -0.35;
     t.mTC = 5; t.mTCMax = 11; t.mTCSlip = 4; t.mTCSlipMax = 9; t.mTCCut = 3; t.mTCCutMax = 9; t.mABS = 4; t.mABSMax = 9; t.mTCActive = true;
     t.mRearBrakeBias = 0.455; t.mMotorMap = 2; t.mMotorMapMax = 9; t.mElectricBoostMotorState = 2; t.mBatteryChargeFraction = 0.64;
     t.mFrontAntiSway = 3; t.mFrontAntiSwayMax = 5; t.mRearAntiSway = 2; t.mRearAntiSwayMax = 5;
@@ -901,7 +907,7 @@ void onUpdate(WPARAM e) {
 
 // ---------- petla ----------
 bool wanted(int i, const Data& d) {  // czy panel ma teraz cos do powiedzenia
-    if (!place(i).enabled) return false;
+    if (!place(i).enabled || !exists(i)) return false;
     if (g_edit) return true;
     if (i == P_HINT) return false;
     if (i == P_PITOUT) return d.v.out.ok && d.v.st.ok && d.v.st.stops > 0;
@@ -1049,6 +1055,17 @@ void stretchPanel(int i, bool left, int w0, int x0, int dx) {
     p.wide = (int)(clampd((w0 + (left ? -dx : dx)) / full * 100, 100, WIDE_MAX) + .5);
     p.x = left ? x0 + w0 - px(panelW(i), panelScale(i)) : x0;
 }
+// Rozdziela telemetrie na dwa panele tam, gdzie teraz stoi, albo laczy je z powrotem.
+void splitInputs() {
+    Place &a = place(P_INPUT), &t = place(P_TRACE), &b = place(P_BARS);
+    a.split = !a.split;
+    if (a.split) {
+        t.enabled = b.enabled = a.enabled; t.size = b.size = a.size; t.wide = a.wide; b.wide = 100;
+        const double k = panelScale(P_TRACE);
+        t.x = a.x; t.y = b.y = a.y; b.x = a.x + px(panelW(P_TRACE), k) + px(6, k);
+    } else a.enabled = t.enabled || b.enabled;
+    for (int i : {P_INPUT, P_TRACE, P_BARS}) applySize(i);
+}
 // Przyciaganie przy przesuwaniu; zwraca, do czego sie przykleil (-1 = do niczego).
 int snap(int& v, bool vertical, const RECT& r, SIZE s, int reach) {
     for (int a : {1, 0, 2}) { const int t = alignedPos((Align)(a + (vertical ? 3 : 0)), r, s); if (std::abs(v - t) <= reach) { v = t; return a; } }
@@ -1190,6 +1207,7 @@ void showMenu() {
         for (int a = 0; a < ALIGNS; a++) { if (a == AL_TOP) d.line(al); d.add(al, ID_ALIGN + a, ALIGN[a], 0, 22 + a); }
         const Place& p = place(g_target);
         _snwprintf(b, 96, L"Przywróć rozmiar i szerokość\t%d%% / %d%%", p.size, p.wide); d.add(m, ID_PLAIN, b, p.size == 100 && p.wide == 100 ? DarkMenu::OFF : 0, 11);
+        if (g_target == P_INPUT || g_target == P_TRACE || g_target == P_BARS) d.add(m, ID_SPLIT, place(P_INPUT).split ? L"Połącz wykres i inputy" : L"Rozdziel wykres i inputy", 0, 35);
         d.add(m, ID_PANEL + g_target, L"Ukryj ten overlay", 0, 28);
         d.line(m);
     } else {
@@ -1199,7 +1217,7 @@ void showMenu() {
     }
     profileItems(d, d.sub(m, (L"Profil: " + g_profiles.active).c_str(), 33));
     const HMENU ov = d.sub(m, L"Overlaye", 1);
-    for (int i = 0; i < P_MENU; i++) d.add(ov, ID_PANEL + i, Launcher::info(i).name, on(place(i).enabled), Launcher::info(i).ic);
+    for (int i = 0; i < P_MENU; i++) if (exists(i)) d.add(ov, ID_PANEL + i, Launcher::info(i).name, on(place(i).enabled), Launcher::info(i).ic);
     _snwprintf(b, 96, L"Układ: %ls", LAYOUT_DEF[g_layout].label);
     const HMENU la = d.sub(m, b, 2);
     for (int k = 0; k < LAYOUTS; k++) d.add(la, ID_LAYOUT + k, LAYOUT_DEF[k].label, on(k == g_layout));
@@ -1332,6 +1350,7 @@ void command(int id) {
         defaultPositions();
         for (int i = 0; i < P_COUNT; i++) applySize(i);
     }
+    else if (id == ID_SPLIT) splitInputs();
     else if (id >= ID_PANEL && id < ID_PANEL + P_MENU) {
         bool& on = place(id - ID_PANEL).enabled; on = !on;
         if (id - ID_PANEL == P_COMBO) place(P_DASH).enabled = place(P_TYRES).enabled = !on;  // laczony zastepuje dwa osobne i na odwrot

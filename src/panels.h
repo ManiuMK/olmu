@@ -297,15 +297,15 @@ inline void buildDash(Scene& s, const Data& d) {
     s.h = n > per ? 238.f : 206.f;
 }
 
-// ---------- pedaly ----------
-inline void buildInputs(Scene& s, const Data& d) {
-    s.reset(440, 108);
+// ---------- telemetria: wykres i inputy, razem albo osobno ----------
+template <int K>  // osobne tablice dla kazdego panelu, zeby jeden nie nadpisal drugiemu punktow
+inline void traceLines(Scene& s, const Data& d, float x0, float width) {
     static PathData thr, brk, str;
     const Trace& t = d.trace;
     PathData* p[3] = {&thr, &brk, &str};
     for (int i = 0; i < Trace::N; i++) {
         const int j = (t.pos + i) % Trace::N;
-        const float x = 16 + i * 336.f / (Trace::N - 1), val[3] = {t.thr[j], t.brk[j], (t.str[j] + 1) / 2};
+        const float x = x0 + i * width / (Trace::N - 1), val[3] = {t.thr[j], t.brk[j], (t.str[j] + 1) / 2};
         for (int k = 0; k < 3; k++) { p[k]->x[i] = x; p[k]->y[i] = 94 - 78 * val[k]; }
     }
     for (auto* q : p) {
@@ -314,14 +314,36 @@ inline void buildInputs(Scene& s, const Data& d) {
         for (int i = 0; i < Trace::N; i++) h = (h ^ (unsigned)(int)(q->y[i] * 8)) * 16777619u;
         q->version = (int)h;
     }
-    for (int i = 0; i < 5; i++) s.rect(16, 16 + i * 19.5f, 336, 1, WHITE, 0, 14);
+    for (int i = 0; i < 5; i++) s.rect(x0, 16 + i * 19.5f, width, 1, WHITE, 0, 14);
     s.path(&str, 1.4f, DIM, 170); s.path(&thr, 2, GREEN); s.path(&brk, 2, d.t.mABSActive ? AMBER : RED);
-    const struct { double v; COLORREF c; const wchar_t* l; } bar[3] = {{d.t.mUnfilteredClutch, BLUE, L"S"}, {d.t.mUnfilteredBrake, d.t.mABSActive ? AMBER : RED, L"H"}, {d.t.mUnfilteredThrottle, GREEN, L"G"}};
+}
+struct Pedal { double v; COLORREF c; const wchar_t* l; };
+inline void pedals(const Data& d, Pedal (&p)[3]) {
+    p[0] = {clampd(d.t.mUnfilteredClutch, 0, 1), BLUE, L"S"}; p[1] = {clampd(d.t.mUnfilteredBrake, 0, 1), d.t.mABSActive ? AMBER : RED, L"H"}; p[2] = {clampd(d.t.mUnfilteredThrottle, 0, 1), GREEN, L"G"};
+}
+inline void buildInputs(Scene& s, const Data& d) {
+    s.reset(440, 108);
+    traceLines<0>(s, d, 16, 336);
+    Pedal p[3]; pedals(d, p);
     for (int i = 0; i < 3; i++) {
-        const float x = 368 + i * 20.f, h = (float)(clampd(bar[i].v, 0, 1) * 66);
-        s.rect(x, 16, 13, 66, LINE, 4); if (h >= 1) s.rect(x, 82 - h, 13, h, bar[i].c, 4);
-        s.text(x - 4, 85, 21, 14, F_TITLE, A_CENTER, DIM, L"%ls", bar[i].l);
+        const float x = 368 + i * 20.f, h = (float)(p[i].v * 66);
+        s.rect(x, 16, 13, 66, LINE, 4); if (h >= 1) s.rect(x, 82 - h, 13, h, p[i].c, 4);
+        s.text(x - 4, 85, 21, 14, F_TITLE, A_CENTER, DIM, L"%ls", p[i].l);
     }
+}
+inline void buildTrace(Scene& s, const Data& d) { s.reset(330, 108); traceLines<1>(s, d, 14, 302); }
+inline void buildBars(Scene& s, const Data& d) {
+    s.reset(104, 108);
+    Pedal p[3]; pedals(d, p);
+    for (int i = 0; i < 3; i++) {
+        const float x = 12 + i * 29.f, h = (float)(p[i].v * 50);
+        s.text(x - 4, 7, 30, 14, F_TITLE, A_CENTER, p[i].v > 0.005 ? WHITE : FAINT, L"%.0f", p[i].v * 100);
+        s.rect(x, 23, 22, 50, LINE, 4); if (h >= 1) s.rect(x, 73 - h, 22, h, p[i].c, 4);
+        s.text(x - 4, 75, 30, 14, F_TITLE, A_CENTER, DIM, L"%ls", p[i].l);
+    }
+    // Kierownica: od srodka w strone skretu.
+    const float st = (float)clampd(d.t.mUnfilteredSteering, -1, 1) * 40, w = std::fabs(st);
+    s.rect(12, 94, 80, 5, LINE, 2.5f); if (w >= 1) s.rect(st < 0 ? 52 - w : 52, 94, w, 5, WHITE, 2.5f); s.rect(51, 91, 2, 11, DIM);
 }
 
 // ---------- okrazenia i sektory ----------
