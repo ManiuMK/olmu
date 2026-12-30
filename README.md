@@ -136,8 +136,8 @@ W sekcji `[voice]`: `volume` 0-100, `pitch` ton głosu w półtonach (-8 do 8, z
 - `BZIP2=` źródła bzip2 1.0.8.
 
 Test: `g++ -std=c++17 tests/test_logic.cpp -o t && ./t` (z głównego folderu).
-**Nowe wydanie:** zmień numer w `src/version.h`, zbuduj, a potem `./release.sh "co nowego"` albo ręcznie na GitHubie: *Releases -> Draft a new release*,
-tag `v` + numer wersji (np. `v1.0.1`), plik `build/LMU-Overlay-Setup.exe` (nazwa musi zostać taka sama). Overlaye same zaproponują aktualizację.
+**Nowe wydanie:** zmień numer w `src/version.h`, dopisz opis w `ZMIANY.md` i wyślij na `main`. GitHub Actions zbuduje program, sprawdzi go
+na prawdziwym Windowsie i opublikuje wydanie; overlaye same zaproponują aktualizację. (`./release.sh` robi to samo ręcznie.)
 `tests/mock_lmu.cpp` udaje grę. Układ danych w `src/lmu_data.h` pochodzi z
 [pyLMUSharedMemory](https://github.com/TinyPedal/pyLMUSharedMemory) (licencja MIT, treść w `LICENSE-pyLMUSharedMemory.txt`).
 Głos: [Supertonic 3](https://github.com/supertone-inc/supertonic) firmy Supertone (kod MIT, model OpenRAIL-M), uruchamiany przez

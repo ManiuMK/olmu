@@ -1,0 +1,83 @@
+# Buduje i sprawdza kazda zmiane na main, takze na prawdziwym Windowsie.
+# Wydaje nowa wersje, gdy w src/version.h pojawi sie numer, ktorego jeszcze nie ma na liscie wydan.
+name: Wydanie
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: wydanie
+
+jobs:
+  budowa:
+    runs-on: ubuntu-24.04
+    outputs:
+      wersja: ${{ steps.wersja.outputs.wersja }}
+      nowa: ${{ steps.wersja.outputs.nowa }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: wersja
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=$(sed -n 's/^#define LMU_VERSION "\(.*\)"/\1/p' src/version.h)
+          echo "wersja=$v" >> "$GITHUB_OUTPUT"
+          if gh release view "v$v" >/dev/null 2>&1; then echo "nowa=nie"; else echo "nowa=tak"; fi >> "$GITHUB_OUTPUT"
+      - name: Test obliczen
+        run: |
+          g++ -std=c++17 -O1 -Wall -Wextra -fsanitize=address,undefined tests/test_logic.cpp -o test_logic
+          ./test_logic
+      - name: Budowanie
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -yq g++-mingw-w64-x86-64 nsis
+          mkdir -p zew && cd zew
+          pip download -q sherpa-onnx-core==2.0.4 --no-deps --only-binary=:all: --platform win_amd64 --python-version 3.12 -d .
+          unzip -q sherpa_onnx_core-*.whl
+          curl -fsSL -o bzip2.tar.gz http://archive.ubuntu.com/ubuntu/pool/main/b/bzip2/bzip2_1.0.8.orig.tar.gz
+          echo "ab5a03176ee106d3f0fa90e381da478ddae405918153cca248e682cd0c4a2269  bzip2.tar.gz" | sha256sum -c
+          tar xzf bzip2.tar.gz
+          cd ..
+          SHERPA="$PWD/zew/sherpa_onnx" BZIP2="$PWD/zew/bzip2-1.0.8" ./build.sh
+          x86_64-w64-mingw32-g++ -std=c++17 -O1 -static tests/mock_lmu.cpp -o "build/Le Mans Ultimate.exe"
+          python3 .github/notatki.py "${{ steps.wersja.outputs.wersja }}" > build/notatki.md
+          mkdir wynik && cp build/LMU-Overlay-Setup.exe "build/Le Mans Ultimate.exe" build/notatki.md tests/windows.ps1 wynik/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wynik
+          path: wynik
+
+  windows:
+    needs: budowa
+    runs-on: windows-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: wynik
+      - name: Instalacja, overlay, glos, sluch, odinstalowanie
+        env:
+          WERSJA: ${{ needs.budowa.outputs.wersja }}
+        run: .\windows.ps1
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: zrzuty
+          path: zrzuty
+
+  publikacja:
+    needs: [budowa, windows]
+    if: needs.budowa.outputs.nowa == 'tak' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: wynik
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          V: v${{ needs.budowa.outputs.wersja }}
+        run: gh release create "$V" LMU-Overlay-Setup.exe --target "$GITHUB_SHA" --title "LMU Overlay ${V#v}" --notes-file notatki.md --latest

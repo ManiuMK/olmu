@@ -1,0 +1,63 @@
+# Test na prawdziwym Windowsie: instalacja, start, praca z udawana gra, pobranie dodatkow, mowa, odinstalowanie.
+$ErrorActionPreference = 'Stop'
+$dir = "$env:LOCALAPPDATA\Programs\LMU Overlay"; $exe = "$dir\LMU-Overlay.exe"
+$klucz = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\LMU Overlay'
+New-Item -ItemType Directory zrzuty -Force | Out-Null
+function Uruchom($plik, $co, $sek) {
+    $p = Start-Process $plik $co -PassThru
+    if (-not $p.WaitForExit($sek * 1000)) { $p.Kill(); throw "$plik $co nie konczy pracy" }
+    if ($p.ExitCode -ne 0) { throw "$plik $co zwrocilo kod $($p.ExitCode)" }
+}
+function Zrzut($nazwa) {
+    try {
+        Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+        $r = [System.Windows.Forms.SystemInformation]::VirtualScreen
+        $b = New-Object System.Drawing.Bitmap $r.Width, $r.Height
+        $g = [System.Drawing.Graphics]::FromImage($b); $g.CopyFromScreen($r.Location, [System.Drawing.Point]::Empty, $r.Size)
+        $b.Save("$pwd\zrzuty\$nazwa.png"); Write-Host "zrzut $nazwa $($r.Width)x$($r.Height)"
+    } catch { Write-Host "bez zrzutu: $_" }
+}
+function Dziala { $p = Get-Process LMU-Overlay -ErrorAction SilentlyContinue; if (-not $p) { throw 'overlay nie dziala' }; $p }
+
+Uruchom .\LMU-Overlay-Setup.exe '/S /UPDATE' 90
+if ((Get-ItemProperty $klucz).DisplayVersion -ne $env:WERSJA) { throw 'zla wersja na liscie programow' }
+Start-Sleep 6; $null = Dziala; Zrzut 'ustawianie'
+Uruchom taskkill '/im LMU-Overlay.exe' 10; Start-Sleep 3
+if (Get-Process LMU-Overlay -ErrorAction SilentlyContinue) { throw 'overlay nie zamknal sie grzecznie' }
+if (-not (Test-Path "$dir\LMU-Overlay.ini")) { throw 'nie zapisal ustawien' }
+
+# Udawana gra: 40 aut na zywo.
+Set-Content "$dir\LMU-Overlay.ini" "[overlay]`r`nlayout=2`r`nhide_when_unfocused=0`r`nauto_update=0`r`n[voice]`r`nlog=1"
+Start-Process $exe; Start-Sleep 3
+$gra = Start-Process '.\Le Mans Ultimate.exe' '24 1' -PassThru
+Start-Sleep 5; $a = (Dziala).TotalProcessorTime.TotalSeconds; Start-Sleep 12; $p = Dziala
+Write-Host ("CPU overlaya: {0:n1}% jednego rdzenia, pamiec {1:n0} MB" -f (($p.TotalProcessorTime.TotalSeconds - $a) / 12 * 100), ($p.WorkingSet64 / 1MB))
+Zrzut 'jazda'; $gra.WaitForExit()
+$log = Get-Content "$dir\voice.log" -Encoding UTF8; $log | Write-Host
+if (-not ($log -match 'Auto po prawej')) { throw 'inzynier milczy' }
+Uruchom taskkill '/im LMU-Overlay.exe' 10; Start-Sleep 2
+
+# Dodatki: prawdziwe pobranie, potem mowa -> plik -> rozumienie mowy.
+Uruchom "$dir\ai\pobierz.bat" 'glos auto' 400
+Uruchom "$dir\ai\pobierz.bat" 'sluch auto' 700
+@'
+import subprocess, sys, wave, array, time, os
+d = sys.argv[1]; sys.stdout.reconfigure(encoding="utf-8")
+os.makedirs(d + r"\out", exist_ok=True)
+p = subprocess.Popen([d + r"\glos.exe"], cwd=d, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+t = time.time(); p.stdin.write("Kto jest za mną i jaką mam przewagę?\n".encode()); p.stdin.flush()
+name = p.stdout.readline().decode().strip(); print("glos: %.1f s ->" % (time.time() - t), name); p.stdin.close(); p.wait(20)
+w = wave.open(os.path.join(d, name)); x = array.array("h", w.readframes(-1)); print("dlugosc %.1f s" % (len(x) / 22050))
+y = array.array("h", [x[min(len(x) - 1, int(i * 22050 / 16000))] for i in range(int(len(x) * 16000 / 22050))])
+p = subprocess.Popen([d + r"\glos.exe", "sluch"], cwd=d, stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+for k in range(2):
+    t = time.time(); p.stdin.write(b"%d\n" % len(y) + y.tobytes()); p.stdin.flush(); s = p.stdout.readline().decode("utf-8").strip(); print("sluch: %.1f s ->" % (time.time() - t), s)
+p.stdin.close(); p.wait(20)
+sys.exit(0 if "przewag" in s and "za mną" in s else 1)
+'@ | Set-Content mowa.py -Encoding UTF8
+python mowa.py "$dir\ai"; if ($LASTEXITCODE -ne 0) { throw 'mowa nie dziala' }
+
+Start-Process "$dir\Odinstaluj.exe" '/S'
+for ($i = 0; $i -lt 30 -and (Test-Path $klucz); $i++) { Start-Sleep 1 }
+if ((Test-Path $exe) -or (Test-Path $klucz) -or (Test-Path "$dir\ai")) { Get-ChildItem $dir -Recurse | Write-Host; throw 'cos zostalo po odinstalowaniu' }
+Write-Host 'Wszystko OK'
