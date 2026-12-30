@@ -3,6 +3,7 @@
 #include "logic.h"
 #include "pitmenu.h"
 #include <cctype>
+#include <cstdarg>
 #include <cstdio>
 #include <string>
 
