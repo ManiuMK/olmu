@@ -1,0 +1,5 @@
+build/
+src/voice.pak
+__pycache__/
+*.zip
+*.key

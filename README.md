@@ -1,1 +1,147 @@
-# olmu
+# LMU Overlay
+
+Overlay do **Le Mans Ultimate**: klasyfikacja, mapa, radar, paliwo i strategia, głos inżyniera, żarty i rozmowa z AI.
+
+![Podgląd z przykładowymi danymi](docs/podglad.png)
+
+**[Pobierz instalator](https://github.com/ManiuMK/olmu/releases/latest/download/LMU-Overlay-Setup.exe)**
+
+Tylko odczytuje dane, które gra sama udostępnia na tym komputerze (pamięć współdzielona i lokalne REST API).
+Niczego w grze nie zmienia. Z internetem łączy się, żeby sprawdzić aktualizacje (można wyłączyć w menu)
+i gdy sam włączysz „Żywe AI”.
+
+## Uruchomienie
+
+1. W grze: `Settings -> Gameplay -> Enable Plugins` = **ON**, a tryb obrazu **Borderless** (lub okno).
+   W trybie pełnoekranowym (Fullscreen) overlay nie będzie widoczny.
+2. Pobierz i uruchom instalator (nie wymaga praw administratora). Nie jest podpisany, więc Windows może ostrzec:
+   *Więcej informacji -> Uruchom mimo to*. Dodatki, czyli głos AI (130 MB) i rozumienie mowy (470 MB), pobierze sam;
+   można je też dodać później z menu overlaya.
+3. Za pierwszym razem włącza się **tryb ustawiania** (kolorowe ramki, przykładowe dane):
+   przeciągaj panele myszą, **kółkiem nad panelem** zmieniaj jego rozmiar.
+   Zatwierdź **Ctrl+Shift+F9** lub kliknięciem ikony przy zegarze.
+
+Prawy przycisk na ikonie przy zegarze (lub na panelu w trybie ustawiania): włączanie paneli, rozmiar, domyślny układ, zakończenie.
+
+**Aktualizacje:** overlay sprawdza je po uruchomieniu i co 12 godzin, nigdy w trakcie jazdy. Pyta o zgodę, pobiera instalator z tego
+repozytorium, sprawdza sumę SHA-256, podmienia się i uruchamia ponownie. Ustawienia, mapy i klucze zostają.
+
+**Przejście ze starej wersji z folderu:** skopiuj z niego `LMU-Overlay.ini` i folder `maps` (oraz `groq.key` lub `ai.key`, jeśli są)
+do `%LOCALAPPDATA%\Programs\LMU Overlay`.
+
+## Panele
+
+| Panel | Zawartość |
+|---|---|
+| Główny | pozycja, delta, czas do końca, ostatnie / najlepsze / **przewidywane** okrążenie, flagi i kary |
+| Pasek LIFT | tylko gdy oszczędzanie skreśla cały postój: ile metrów wcześniej puścić gaz, odliczanie, `LIFT!`, `TOCZ SIĘ` |
+| Klasyfikacja | wszystkie klasy; twoja szerzej, z oknem wokół ciebie; straty, czasy, postoje, boks |
+| Auta w pobliżu | 3 przed i 3 za tobą na torze; czerwone = okrążenie przed tobą, niebieskie = dublowane, żółte pole = poniżej 1 s |
+| Deska | bieg, prędkość, obroty z diodami zmiany biegu, bateria, TC/ABS (świecą, gdy działają), balans, mapa, stabilizatory, ogranicznik |
+| Pedały | wykres gazu, hamulca i kierownicy; żółty hamulec = działa ABS |
+| Paliwo i energia | ile zostało, zużycie na okrążenie (średnia z 5), na ile okrążeń, ile dolać do mety |
+| Strategia | (wyścig) postoje, kiedy boks, co ustawić w menu pitstopu, fuel ratio, szacowany czas postoju, cel zużycia |
+| Opony | 3 temperatury powierzchni, temperatura karkasu, zużycie i zużycie **na okrążenie**, ciśnienie, hamulce, mieszanka |
+| Okrążenia i sektory | sektory (fioletowy = najlepszy w klasie, zielony = twój rekord), okrążenie idealne, 5 ostatnich okrążeń ze zużyciem |
+| Mapa toru | uczy się sama w ciągu pierwszego okrążenia i zapisuje w folderze `maps` |
+| Pogoda | temperatury, deszcz, mokro, grip, godzina w grze i prognoza szans deszczu na całą sesję |
+| Radar | pojawia się, gdy ktoś jest obok; czerwony pasek = auto przy twoim boku |
+| Uszkodzenia | pojawia się, gdy coś jest uszkodzone |
+| Po postoju | (wyścig, gdy czeka cię boks) pozycja w klasie po postoju i auta, między którymi wyjedziesz na tor |
+
+## Głos inżyniera i sygnał LIFT
+
+- Głos jest **wbudowany** (nagrania żywego, neuronowego głosu Supertonic 3), działa bez internetu i bez instalowania czegokolwiek w Windows.
+- Menu `Głos i dźwięk`: **ton głosu** (5 stopni, od głębokiego do naturalnego), **efekt radia zespołu**, test głosu i sygnału.
+  Po każdej zmianie od razu słychać próbkę. Możesz też przełączyć się na polski głos Windows, jeśli masz go w systemie.
+- Mówi o: boksie (2 i 1 okrążenie wcześniej oraz na ostatnim), energii i ratio do ustawienia, pozycji po postoju, LIFT, małej ilości
+  paliwa lub energii, flagach, karach, kapciu, aerodynamice, deszczu, rekordzie okrążenia, czasie do końca, ostatnim okrążeniu i mecie.
+- **Auta przy boku** ("po lewej", "po prawej", "czysto") mają pierwszeństwo i wchodzą w słowo innym komunikatom.
+- Sygnał LIFT gra w chwili, gdy trzeba puścić gaz. Wszystko wyłączysz osobno w menu `Głos i dźwięk`.
+
+## Humor
+
+- **Nagrane żarty** (167, w 24 sytuacjach): menu `Głos i dźwięk -> Poczucie humoru`: Poważny / Czasem zażartuje / Komik.
+  Konkret zawsze pada pierwszy. Żartów nie ma, gdy ktoś jest przy twoim boku ani przy LIFT. Ten sam nie wraca, dopóki nie skończą się pozostałe.
+- **Ctrl+Shift+F10** = "co słychać?": żart na życzenie, a z włączonym AI komentarz do bieżącej sytuacji.
+
+### Żywe AI (opcjonalne, domyślnie wyłączone)
+
+AI wymyśla komentarz z danych wyścigu, a głos powstaje na twoim komputerze, taki sam jak w nagraniach.
+Potrzebny jest głos AI (dodatek w instalatorze albo `Żywe AI -> Pobierz głos AI`).
+Potem w menu `Głos i dźwięk -> Żywe AI` wybierz jedną z dróg i kliknij `Test: powiedz coś`:
+
+- **Claude z twojego abonamentu** (Pro, Max lub wyższy; darmowe konto nie wystarczy), bez klucza i doładowań:
+  zainstaluj Claude Code (code.claude.com/docs/en/setup), uruchom w terminalu `claude` i zaloguj się. Overlay sam go wywołuje. `Sprawdź, czy wszystko działa` pokaże, czego brakuje.
+  Komentarze zużywają limity abonamentu, te same co zwykła praca z Claude Code. Logowaniem zajmuje się tylko Claude Code,
+  overlay nie widzi danych konta. Opcja jest do własnego użytku na własnym koncie: jeśli dasz overlay komuś innemu, loguje się na swoje.
+- **Groq za darmo:** załóż konto na console.groq.com (bez karty płatniczej), utwórz klucz API i wklej go w `Klucz Groq (darmowy)...`.
+  Są dwa modele, każdy z własnym limitem dziennym; gdy jeden się wyczerpie, overlay pyta drugi, a potem zostają nagrane żarty.
+- **Claude przez API (płatne):** klucz z platform.claude.com, ustaw tam limit wydatków. Szacunek: Opus 5.6 ok. 0,5-1 centa
+  amerykańskiego za komentarz, Haiku 5.5 ok. 20 centów za tysiąc. Gdy Opus odmówi odpowiedzi, serwer sam próbuje innego modelu Claude.
+
+- Odzywa się co okrążenie, co 3 okrążenia (i na mecie) albo tylko na klawisz. Czeka, aż nikogo nie będzie przy boku.
+- **Prywatność:** wysyłane są tor, sesja, klasa, pozycja, czasy, odstępy, stan auta, pogoda i ostatnie komentarze AI, bez nazwisk.
+  Zasady Groq: console.groq.com/docs/your-data. Przy Opus 5.6 Anthropic przechowuje dane do 30 dni.
+  Klucze leżą w `groq.key` i `ai.key`, zaszyfrowane przez Windows.
+- Silnik mowy pracuje z niskim priorytetem, startuje przy pierwszym komentarzu i wyłącza się po 5 minutach ciszy.
+  Zajmuje wtedy ok. 350 MB pamięci; karty graficznej nie używa.
+
+## Rozmowa z inżynierem
+
+**Przytrzymaj Ctrl+Shift+F10, zapytaj, puść.** Np. „Jak wyglądają opony?”, „Kto jest za mną?”, „Kiedy boks?”, „A ile mi brakuje do podium?”.
+
+1. Zainstaluj dodatki głos AI i rozumienie mowy (w instalatorze albo z menu `Rozmowa z inżynierem`).
+2. W tym samym menu `Przypisz przycisk`: naciśnij przycisk na kierownicy albo klawisz. Test bez przycisku: `Zapytaj teraz (mów po sygnale)`.
+
+- **Nagranie głosu nie opuszcza komputera**: mowę rozpoznaje program na miejscu, mikrofon działa tylko, gdy trzymasz przycisk.
+  Do wybranego AI trafia sam tekst pytania i dane z gry (bez nazwisk, rywale mają tylko numery aut).
+- Odpowiada AI wybrane w `Żywe AI`; pamięta 4 ostatnie pytania. Najszybszy jest Groq, Claude z abonamentu odpowiada wolniej.
+- **Bez AI** (wyłączone, limit, brak internetu) odpowiada z danych na proste pytania: paliwo, opony, boks, pogoda, uszkodzenia, auto z przodu i z tyłu, pozycja, czas.
+- Rozumienie mowy zajmuje ok. 900 MB pamięci RAM i wyłącza się po 5 minutach bez pytań. Karty graficznej nie używa.
+- W słuchawkach rozumie lepiej: z głośników mikrofon łapie dźwięk gry.
+
+## Układy
+
+Trening, kwalifikacje i wyścig mają **osobne układy** (widoczność, miejsce i rozmiar paneli); overlay przełącza je sam przy zmianie sesji.
+W trybie ustawiania wybierz z menu `Układ`, który edytujesz, albo skopiuj gotowy do pozostałych.
+
+## Warto wiedzieć
+
+- Zużycie pojawia się po pierwszym pełnym okrążeniu, a delta po pierwszym pełnym i uznanym. Okrążenia z boksem,
+  tankowaniem i FCY nie są liczone do średniej. Średnie przechodzą z treningu do wyścigu (to samo auto i tor).
+- "Dolać do mety" to wyliczenie **bez zapasu** i suma na cały wyścig, nie na jeden postój.
+- "W boksie ustaw" to **poziom** z menu gry (Virtual Energy w %, a w autach bez energii litry), z zapasem 0,2 okrążenia.
+  W nawiasie jest, ile litrów faktycznie dojdzie. Gdy zgłosisz zjazd, wszystko liczy się dla postoju na końcu tego okrążenia.
+- **Fuel ratio** jest pobierane z menu pitstopu w grze. Żółte `0.80 » 0.84` oznacza, że przy obecnym ustawieniu paliwo
+  skończy się przed energią i lepiej ustawić 0.84.
+- **Lift:** overlay uczy się twoich hamowań i po każdym okrążeniu poprawia odległość. Wskazówki dostajesz, gdy do końca
+  zostały najwyżej 3 postoje i wystarczy oszczędzić do 8%.
+- **Po postoju** zakłada, że zjeżdżasz teraz, a rywale jadą dalej. Stratę w alei overlay mierzy, obserwując postoje na danym torze;
+  dopóki żadnego nie widział, przyjmuje 25 s i pisze "ok.".
+- **Wydajność:** panele rysują się tylko po zmianie treści, każdy w swoim tempie. Najwięcej kosztują pedały, radar i deska
+  (ok. 30 klatek/s); na słabszym komputerze wyłącz je w menu.
+
+## LMU-Overlay.ini (obok exe; edytuj przy zamkniętym overlayu)
+
+`accent=00D6BE` kolor akcentu (RRGGBB), `opacity` krycie tła 0-100, `scale` rozmiar wszystkiego 50-300,
+`fuel_ratio=0.85` własne ratio (0 = z gry), `max_saving_percent` najwięcej oszczędzania dla LIFT (0 = wyłącz).
+W sekcji `[voice]`: `volume` 0-100, `pitch` ton głosu w półtonach (-8 do 8, zwykle 1), `rate` tempo głosu Windows (-10 do 10), `log=1` zapisuje komunikaty do `voice.log`.
+
+## Kompilacja
+
+`./build.sh` (Linux/WSL: `apt install g++-mingw-w64-x86-64 nsis`). Potrzebne pliki spoza repozytorium:
+
+- `src/voice.pak` (nagrania): z najnowszego [wydania](https://github.com/ManiuMK/olmu/releases) albo z `tools/make_voice.py`,
+- `SHERPA=` folder `sherpa_onnx` z `pip download sherpa-onnx-core==2.0.4 --platform win_amd64 --only-binary=:all: --no-deps` (rozpakowany),
+- `BZIP2=` źródła bzip2 1.0.8.
+
+Test: `g++ -std=c++17 tests/test_logic.cpp -o t && ./t` (z głównego folderu).
+**Nowe wydanie:** zmień numer w `src/version.h`, zbuduj, a potem `./release.sh "co nowego"`. Overlaye same zaproponują aktualizację.
+`tests/mock_lmu.cpp` udaje grę. Układ danych w `src/lmu_data.h` pochodzi z
+[pyLMUSharedMemory](https://github.com/TinyPedal/pyLMUSharedMemory) (licencja MIT, treść w `LICENSE-pyLMUSharedMemory.txt`).
+Głos: [Supertonic 3](https://github.com/supertone-inc/supertonic) firmy Supertone (kod MIT, model OpenRAIL-M), uruchamiany przez
+[sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) (Apache 2.0). To głos syntetyczny.
+Żarty są w `src/jokes.h`; po zmianie nagraj głos od nowa. Licencje składników folderu `ai` są w `installer/ai/LICENCJE.txt`.
+Rozumienie mowy: [Parakeet TDT 0.6B v3](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3) firmy NVIDIA (CC BY 4.0), w wersji z projektu sherpa-onnx.
+Czcionka: [Barlow Condensed](https://github.com/jpt/barlow) (SIL OFL 1.1, treść w `src/fonts/OFL.txt`), przycięta do potrzebnych znaków.

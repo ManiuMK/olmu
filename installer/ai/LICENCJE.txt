@@ -1,0 +1,11 @@
+Silnik mowy dla "Zywego AI" w LMU Overlay. Uruchamiany jako osobny program.
+
+glos.exe                       czesc LMU Overlay (zrodlo: src/speaker.cpp)
+glos\                          Supertonic 3 (Supertone Inc.): kod MIT, model OpenRAIL-M   https://github.com/supertone-inc/supertonic
+                               warunki modelu: https://huggingface.co/Supertone/supertonic-3/blob/main/LICENSE
+sherpa-onnx-c-api.dll 2.0.4    sherpa-onnx, licencja Apache-2.0                        https://github.com/k2-fsa/sherpa-onnx
+sluch\ (pobierany osobno)     Parakeet TDT 0.6B v3, NVIDIA, licencja CC BY 4.0       https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3
+w glos.exe                     bzip2 1.0.8, Julian Seward, licencja typu BSD           https://sourceware.org/bzip2/
+onnxruntime.dll                ONNX Runtime, licencja MIT                              https://github.com/microsoft/onnxruntime
+
+Glos jest syntetyczny.
