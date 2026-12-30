@@ -19,11 +19,20 @@ function Zrzut($nazwa) {
 }
 function Dziala { $p = Get-Process LMU-Overlay -ErrorAction SilentlyContinue; if (-not $p) { throw 'overlay nie dziala' }; $p }
 
+function Zamknij {
+    & taskkill /im LMU-Overlay.exe | Out-Host
+    for ($i = 0; $i -lt 20 -and (Get-Process LMU-Overlay -ErrorAction SilentlyContinue); $i++) { Start-Sleep -Milliseconds 500 }
+    if (Get-Process LMU-Overlay -ErrorAction SilentlyContinue) { throw 'overlay nie zamknal sie grzecznie' }
+}
+
 Uruchom .\LMU-Overlay-Setup.exe '/S /UPDATE' 90
 if ((Get-ItemProperty $klucz).DisplayVersion -ne $env:WERSJA) { throw 'zla wersja na liscie programow' }
 Start-Sleep 6; $null = Dziala; Zrzut 'ustawianie'
-Uruchom taskkill '/im LMU-Overlay.exe' 10; Start-Sleep 3
-if (Get-Process LMU-Overlay -ErrorAction SilentlyContinue) { throw 'overlay nie zamknal sie grzecznie' }
+# Aktualizacja przy wlaczonym overlayu: instalator ma go zamknac, podmienic i uruchomic ponownie.
+$stary = (Dziala).Id
+Uruchom .\LMU-Overlay-Setup.exe '/S /UPDATE' 90; Start-Sleep 5
+if ((Dziala).Id -eq $stary) { throw 'aktualizacja nie zamknela starego overlaya' }
+Zamknij
 if (-not (Test-Path "$dir\LMU-Overlay.ini")) { throw 'nie zapisal ustawien' }
 
 # Udawana gra: 40 aut na zywo.
@@ -35,7 +44,7 @@ Write-Host ("CPU overlaya: {0:n1}% jednego rdzenia, pamiec {1:n0} MB" -f (($p.To
 Zrzut 'jazda'; $gra.WaitForExit()
 $log = Get-Content "$dir\voice.log" -Encoding UTF8; $log | Write-Host
 if (-not ($log -match 'Auto po prawej')) { throw 'inzynier milczy' }
-Uruchom taskkill '/im LMU-Overlay.exe' 10; Start-Sleep 2
+Zamknij
 
 # Dodatki: prawdziwe pobranie, potem mowa -> plik -> rozumienie mowy.
 Uruchom "$dir\ai\pobierz.bat" 'glos auto' 400

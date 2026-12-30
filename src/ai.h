@@ -100,6 +100,7 @@ private:
     }
 
     // Oficjalny program Claude Code: instalator kladzie go w .local\bin, npm jako claude.cmd na sciezce.
+public:
     static std::wstring claudeExe() {
         wchar_t b[MAX_PATH];
         const DWORD n = GetEnvironmentVariableW(L"USERPROFILE", b, MAX_PATH);
@@ -107,6 +108,7 @@ private:
         for (const wchar_t* f : {L"claude.exe", L"claude.cmd"}) { const DWORD k = SearchPathW(nullptr, f, nullptr, MAX_PATH, b, nullptr); if (k && k < MAX_PATH) return b; }
         return L"";
     }
+private:
     // Uruchamia Claude Code i zbiera to, co wypisze. Logowaniem zajmuje sie wylacznie Claude Code; overlay nie widzi danych konta.
     bool runClaude(const std::wstring& exe, const wchar_t* args, const std::string& input, int seconds, std::string& r) const {
         const std::wstring work = path(L"ai\\claude");  // pusty folder, zeby nie wczytywal ustawien zadnego projektu

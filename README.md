@@ -72,7 +72,7 @@ Potrzebny jest głos AI (dodatek w instalatorze albo `Żywe AI -> Pobierz głos 
 Potem w menu `Głos i dźwięk -> Żywe AI` wybierz jedną z dróg i kliknij `Test: powiedz coś`:
 
 - **Claude z twojego abonamentu** (Pro, Max lub wyższy; darmowe konto nie wystarczy), bez klucza i doładowań:
-  zainstaluj Claude Code (code.claude.com/docs/en/setup), uruchom w terminalu `claude` i zaloguj się. Overlay sam go wywołuje. `Sprawdź, czy wszystko działa` pokaże, czego brakuje.
+  zainstaluj Claude Code (code.claude.com/docs/en/setup), potem kliknij `Żywe AI -> Zaloguj do Claude`. Overlay sam go wywołuje. `Sprawdź, czy wszystko działa` pokaże, czego brakuje.
   Komentarze zużywają limity abonamentu, te same co zwykła praca z Claude Code. Logowaniem zajmuje się tylko Claude Code,
   overlay nie widzi danych konta. Opcja jest do własnego użytku na własnym koncie: jeśli dasz overlay komuś innemu, loguje się na swoje.
 - **Groq za darmo:** załóż konto na console.groq.com (bez karty płatniczej), utwórz klucz API i wklej go w `Klucz Groq (darmowy)...`.

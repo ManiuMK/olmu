@@ -186,7 +186,7 @@ constexpr int LAYOUTS = 3;
 constexpr struct { const wchar_t *key, *label, *title; } LAYOUT_DEF[LAYOUTS] = {
     {L"practice", L"Trening", L"TRENING"}, {L"qualify", L"Kwalifikacje", L"KWALIFIKACJE"}, {L"race", L"Wyścig", L"WYŚCIG"}};
 constexpr int SCALES[] = {75, 100, 125, 150, 200}, LAYOUT = 2;
-enum { ID_EDIT = 1, ID_EXIT, ID_RESET, ID_FOCUS, ID_AUTO, ID_COPY, ID_VOICE, ID_SPOTTER, ID_BEEP, ID_TEST, ID_RADIO, ID_WINVOICE, ID_PANEL = 100, ID_SCALE = 200, ID_LAYOUT = 300, ID_TONE = 400, ID_HUMOR = 500, ID_AIMODE = 520, ID_MODEL = 540, ID_KEY = 560, ID_AITEST, ID_TALK = 580, ID_LEARN, ID_UNLEARN, ID_EARS, ID_AIERR, ID_GETVOICE, ID_UPDATE = 600, ID_AUTOUPDATE };
+enum { ID_EDIT = 1, ID_EXIT, ID_RESET, ID_FOCUS, ID_AUTO, ID_COPY, ID_VOICE, ID_SPOTTER, ID_BEEP, ID_TEST, ID_RADIO, ID_WINVOICE, ID_PANEL = 100, ID_SCALE = 200, ID_LAYOUT = 300, ID_TONE = 400, ID_HUMOR = 500, ID_AIMODE = 520, ID_MODEL = 540, ID_KEY = 560, ID_AITEST, ID_TALK = 580, ID_LEARN, ID_UNLEARN, ID_EARS, ID_AIERR, ID_GETVOICE, ID_LOGIN, ID_UPDATE = 600, ID_AUTOUPDATE };
 constexpr const wchar_t* HUMOR[] = {L"Poważny", L"Czasem zażartuje", L"Komik"};
 enum { AI_OFF, AI_KEY, AI_3LAPS, AI_LAP, AI_MODES };
 constexpr const wchar_t* AI_MODE[AI_MODES] = {L"Wyłączone", L"Tylko gdy pytam (rozmowa, Ctrl+Shift+F10)", L"Gdy pytam, co 3 okrążenia i na mecie", L"Gdy pytam, co okrążenie i na mecie"};
@@ -480,6 +480,7 @@ void makeDemo(Data& d) {
 // ---------- zywe AI ----------
 void balloon(const wchar_t* title, const wchar_t* text);
 void popup(const wchar_t* title, const wchar_t* text);
+static bool g_loginDone = false;  // sprawdzamy zaraz po probie logowania: nie pytaj w kolko
 
 void askAi(const char* event, const Data& d) {
     if (g_ai.busy() || g_aiReady) return;
@@ -513,11 +514,38 @@ std::wstring aiErrorText(const wchar_t* hint) {
     MultiByteToWideChar(CP_UTF8, 0, g_aiError.c_str(), -1, w, 329);
     return w[0] ? std::wstring(hint) + L"\n\nPowód podany przez AI:\n" + w : hint;
 }
+// Logowaniem zajmuje sie sam Claude Code we wlasnym oknie; po jego zamknieciu od razu sprawdzamy, czy sie udalo.
+void loginPlan(bool ask) {
+    static volatile LONG busy = 0;
+    if (InterlockedCompareExchange(&busy, 1, 0)) return;
+    const HANDLE t = CreateThread(nullptr, 0, [](LPVOID ask) -> DWORD {
+        const std::wstring exe = LiveAi::claudeExe();
+        const bool go = !exe.empty() && (!ask || MessageBoxW(nullptr,
+            L"Claude Code jest, ale nikt nie jest zalogowany.\n\nOtworzyć logowanie teraz? W przeglądarce wybierz konto z abonamentem Claude (Pro, Max lub wyższy). Hasła overlay nie widzi.",
+            L"LMU Overlay: Claude z abonamentu", MB_YESNO | MB_ICONQUESTION | MB_TOPMOST | MB_SETFOREGROUND) == IDYES);
+        bool ran = false;
+        if (go) {
+            std::wstring cmd = L"\"" + exe + L"\" auth login --claudeai";
+            if (!_wcsicmp(exe.c_str() + exe.size() - 4, L".cmd")) cmd = L"cmd.exe /d /s /c \"" + cmd + L"\"";
+            wchar_t home[MAX_PATH]; const DWORD n = GetEnvironmentVariableW(L"USERPROFILE", home, MAX_PATH);
+            STARTUPINFOW si{}; si.cb = sizeof si; PROCESS_INFORMATION pi{};
+            ran = CreateProcessW(nullptr, &cmd[0], nullptr, nullptr, FALSE, CREATE_NEW_CONSOLE, nullptr, n && n < MAX_PATH ? home : nullptr, &si, &pi);
+            if (ran) { CloseHandle(pi.hThread); WaitForSingleObject(pi.hProcess, 15 * 60 * 1000); CloseHandle(pi.hProcess); }
+        }
+        InterlockedExchange(&busy, 0);
+        if (ran) PostMessageW(g_main, WM_COMMAND, ID_LOGIN + 9, 0);
+        else if (exe.empty()) PostMessageW(g_main, WM_COMMAND, ID_KEY, 0);  // brak programu: pokaz, jak go zainstalowac
+        return 0;
+    }, (LPVOID)(INT_PTR)ask, 0, nullptr);
+    if (t) CloseHandle(t); else busy = 0;
+}
 // Pelny obraz: co dziala, a czego brakuje. Pokazywany po kliknieciu "Sprawdz Claude Code".
 void showCheck(WPARAM r) {
+    if (r == LiveAi::BAD_KEY && !g_loginDone) { loginPlan(true); return; }
+    g_loginDone = false;
     const bool found = r != LiveAi::NO_PLAN, voice = g_ai.voiceInstalled(), ears = g_ai.earsInstalled();
-    std::wstring t = !found ? L"[BRAK] Claude Code: nie znaleziono.\nZainstaluj go, uruchom w terminalu polecenie: claude i zaloguj się."
-                   : r == LiveAi::BAD_KEY ? L"[UWAGA] Claude Code: jest, ale nikt nie jest zalogowany.\nUruchom w terminalu polecenie: claude i zaloguj się na swoje konto."
+    std::wstring t = !found ? L"[BRAK] Claude Code: nie znaleziono.\nZainstaluj go, potem kliknij: Żywe AI > Zaloguj do Claude."
+                   : r == LiveAi::BAD_KEY ? L"[UWAGA] Claude Code: jest, ale logowanie się nie udało.\nSpróbuj jeszcze raz: Żywe AI > Zaloguj do Claude."
                    : r == LiveAi::OK ? L"[OK] Claude Code: zainstalowany i zalogowany." : L"[UWAGA] Claude Code: jest, ale nie odpowiada.\nUruchom w terminalu polecenie: claude i zobacz, co pokazuje. Może wymagać aktualizacji.";
     t += voice ? L"\n\n[OK] Głos AI (folder ai): jest." : L"\n\n[BRAK] Głos AI: niepobrany.\nGłos i dźwięk > Żywe AI > Pobierz głos AI.";
     t += ears ? L"\n\n[OK] Rozumienie mowy: jest." : L"\n\n[BRAK] Rozumienie mowy: niepobrane (potrzebne tylko do rozmowy).\nGłos i dźwięk > Rozmowa z inżynierem > Pobierz rozumienie mowy.";
@@ -543,7 +571,7 @@ void onAi(WPARAM result, Speech* s) {
             g_aiLimitShown = true;
             break;
         case LiveAi::NO_PLAN:
-            balloon(L"Żywe AI: Claude Code nie odpowiada", aiErrorText(L"Uruchom w terminalu polecenie claude i sprawdź, czy jesteś zalogowany i czy limit abonamentu się nie skończył.").c_str());
+            balloon(L"Żywe AI: Claude Code nie odpowiada", aiErrorText(L"Kliknij Żywe AI > Sprawdź, czy wszystko działa. Mógł się też skończyć limit abonamentu, wtedy trzeba poczekać.").c_str());
             g_aiPause = GetTickCount64() + 1800000;
             break;
         case LiveAi::GONE: balloon(L"Żywe AI: model niedostępny", L"Wybierz inny model w menu Głos i dźwięk > Żywe AI."); g_aiMode = AI_OFF; break;
@@ -622,7 +650,7 @@ bool keyDialog() {
     if (who == CLAUDE_PLAN) {
         if (!g_ai.hasKey(who)) {
             if (MessageBoxW(g_main, L"Ta opcja używa programu Claude Code i limitów Twojego abonamentu Claude (Pro, Max lub wyższy), bez klucza API.\n\n"
-                            L"1. Zainstaluj Claude Code.\n2. Uruchom w terminalu polecenie claude i zaloguj się na swoje konto.\n3. Uruchom overlay ponownie.\n\nOtworzyć stronę z instrukcją?",
+                            L"1. Zainstaluj Claude Code.\n2. Kliknij w overlayu: Żywe AI > Zaloguj do Claude.\n\nOtworzyć stronę z instrukcją?",
                             L"Claude z abonamentu", MB_YESNO | MB_ICONINFORMATION | MB_TOPMOST | MB_SETFOREGROUND) == IDYES)
                 ShellExecuteW(nullptr, L"open", L"https://code.claude.com/docs/en/setup", nullptr, nullptr, SW_SHOWNORMAL);
             return false;
@@ -998,6 +1026,7 @@ void showMenu() {
     for (int i = 0; i < (int)ARRAYSIZE(MODELS); i++) AppendMenuW(ai, i == g_aiModel ? MF_CHECKED : 0, ID_MODEL + i, MODELS[i].label);
     AppendMenuW(ai, MF_SEPARATOR, 0, nullptr);
     AppendMenuW(ai, 0, ID_KEY, MODELS[g_aiModel].who == GROQ ? L"Klucz Groq (darmowy)..." : MODELS[g_aiModel].who == CLAUDE_PLAN ? L"Sprawdź, czy wszystko działa..." : L"Klucz Claude...");
+    if (MODELS[g_aiModel].who == CLAUDE_PLAN) AppendMenuW(ai, 0, ID_LOGIN, L"Zaloguj do Claude...");
     AppendMenuW(ai, 0, ID_GETVOICE, g_ai.voiceInstalled() ? L"Pobierz głos AI jeszcze raz" : L"Pobierz głos AI (ok. 130 MB)...");
     AppendMenuW(ai, 0, ID_AITEST, L"Test: powiedz coś");
     AppendMenuW(vo, MF_POPUP, (UINT_PTR)ai, L"Żywe AI");
@@ -1087,6 +1116,8 @@ void command(int id) {
         balloon(L"Przycisk rozmowy", L"Naciśnij teraz przycisk na kierownicy lub klawisz (masz 12 sekund).");
         return;
     }
+    else if (id == ID_LOGIN) { loginPlan(false); return; }
+    else if (id == ID_LOGIN + 9) { AiJob j; j.check = true; g_loginDone = g_ai.ask(j); return; }
     else if (id == ID_UNLEARN) { g_btn.device = 0; g_btn.listen(g_main); }
     else if (id == ID_EARS || id == ID_GETVOICE) {
         wchar_t bat[MAX_PATH + 40]; _snwprintf(bat, MAX_PATH + 39, L"%lsai\\pobierz.bat", g_dir); bat[MAX_PATH + 39] = 0;
@@ -1121,6 +1152,7 @@ LRESULT CALLBACK panelProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     int i = 0;
     while (i < P_COUNT && g_panel[i].hwnd != h) i++;
     switch (m) {
+        case WM_CLOSE: PostMessageW(g_main, WM_CLOSE, 0, 0); return 0;  // zamkniecie panelu = zamkniecie calego overlaya
         case WM_NCHITTEST: return HTCAPTION;  // caly panel mozna przeciagac (mysz dostaje tylko w trybie ustawiania)
         case WM_NCRBUTTONUP: showMenu(); return 0;
         case WM_NCLBUTTONDBLCLK: return 0;
