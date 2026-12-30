@@ -358,6 +358,14 @@ int main() {
         NEAR(brakeC(t.mWheels[0]), 526.85, 1e-9);
         const std::string f = chat::facts(v, t, in, "Hyper", {}); NEAR(f.find("527 st.") != std::string::npos, 1, 0); NEAR(f.find("800 st.") == std::string::npos, 1, 0);
     }
+    {   // opony: optimum w kelwinach albo stopniach, a bez niego typowe dla mieszanki
+        LMUWheel w{}; w.mOptimalTemp = 363.15f; NEAR(tyreOpt(w), 90, 1e-3); w.mOptimalTemp = 95; NEAR(tyreOpt(w), 95, 1e-9);
+        const double typ[] = {80, 90, 100, 50, 85}; w.mOptimalTemp = 0; for (int i = 0; i < 5; i++) { w.mCompoundType = (uint8_t)i; NEAR(tyreOpt(w), typ[i], 0); }
+        static LMUVehicleTelemetry t{}; static LMUScoringInfo in{}; static View v{};
+        for (auto& q : t.mWheels) { q.mTireCarcassTemperature = 80 + 273.15; q.mOptimalTemp = 363.15f; q.mWear = 1; q.mBrakeTemp = 700; for (double& x : q.mTemperature) x = 60 + 273.15; }
+        const std::string f = chat::facts(v, t, in, "Hyper", {}); NEAR(f.find("80 st. (w normie)") != std::string::npos, 1, 0); NEAR(f.find("za zimna") == std::string::npos, 1, 0);
+        NEAR(chat::local("jakie mam opony", v, t, in, {}).find("w normie") != std::string::npos, 1, 0);
+    }
     {   // dluga odpowiedz w kawalkach: nic nie ginie, pierwszy kawalek to cale zdanie
         const std::string t = "Tak. W deszczu hamuj wcześniej i skręcaj łagodniej niż zwykle. Szukaj szorstkiego asfaltu poza suchą linią! A tarki omijaj";
         const auto p = chat::pieces(t); std::string all;

@@ -1,5 +1,10 @@
 # Zmiany
 
+## 2.7.2
+
+- Poprawione kolory opon: wynikają teraz z pokazanej temperatury, a nie z szybko stygnącej powierzchni. Zielony = do 15 stopni od optymalnej dla danej mieszanki.
+- Temperatura optymalna jest czytana poprawnie także wtedy, gdy gra podaje ją w kelwinach. AI nie powie już, że dobre opony są za zimne.
+
 ## 2.7.1
 
 - Poprawiona temperatura hamulców: była zawyżona o 273 stopnie (gra podaje ją w kelwinach). Dotyczyło to też kolorów hamulców i danych dla AI.

@@ -510,7 +510,7 @@ void makeDemo(Data& d) {
     for (int i = 0; i < 4; i++) {
         auto& w = t.mWheels[i];
         w.mTireCarcassTemperature = temp[i] + 273.15; w.mWear = wear[i]; w.mPressure = 178 + i; w.mBrakeTemp = 410 + 15 * i + 273.15;
-        w.mOptimalTemp = 87; w.mCompoundType = 1; v.wearLap[i] = 1.3 + i * 0.2;
+        w.mOptimalTemp = 87 + 273.15f; w.mCompoundType = 1; v.wearLap[i] = 1.3 + i * 0.2;
         for (int k = 0; k < 3; k++) w.mTemperature[k] = temp[i] + 273.15 + (k - 1) * 9;
     }
     t.mGear = 5; t.mEngineRPM = 7420; t.mEngineMaxRPM = 8500; t.mLocalVel.z = -66.4; t.mUnfilteredThrottle = 0.86; t.mUnfilteredSteering = -0.35;

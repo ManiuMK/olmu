@@ -31,6 +31,15 @@ inline void brandOf(const char* model, const char* team, char (&out)[4]) {
 
 // Hamulce sa w kelwinach, choc opis danych gry mowi o stopniach Celsjusza (sprawdzone z HUD-em gry).
 inline double brakeC(const LMUWheel& w) { return w.mBrakeTemp - 273.15; }
+inline double tyreC(const LMUWheel& w) { return w.mTireCarcassTemperature - 273.15; }  // wnetrze opony: ta liczbe pokazujemy
+// Temperatura, w ktorej opona trzyma najlepiej. Gra podaje ja raz w kelwinach, raz w stopniach; bez niej bierzemy typowa dla mieszanki.
+inline double tyreOpt(const LMUWheel& w) {
+    const double t = w.mOptimalTemp > 200 ? w.mOptimalTemp - 273.15 : w.mOptimalTemp;
+    if (t >= 40 && t <= 140) return t;
+    static const double TYPICAL[] = {80, 90, 100, 50};  // miekka, srednia, twarda, deszczowa
+    return w.mCompoundType < 4 ? TYPICAL[w.mCompoundType] : 85;
+}
+constexpr double TYRE_OK = 15;  // tyle stopni od optymalnej to jeszcze norma: na zielono i "w normie" dla AI
 
 inline bool okNum(double v) { return std::isfinite(v); }
 inline double clampd(double v, double lo, double hi) { return v < lo ? lo : v > hi ? hi : v; }

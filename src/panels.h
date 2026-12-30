@@ -447,13 +447,11 @@ inline void buildStrategy(Scene& s, const Data& d) {
 }
 
 // ---------- opony ----------
-inline COLORREF heat(double t, double opt) {  // niebieski - zielony - czerwony, plynnie
-    const double x = clampd((t - opt) / 25, -1, 1);
-    const auto mix = [](COLORREF a, COLORREF b, double k) {
-        return RGB((int)(GetRValue(a) + (GetRValue(b) - GetRValue(a)) * k), (int)(GetGValue(a) + (GetGValue(b) - GetGValue(a)) * k), (int)(GetBValue(a) + (GetBValue(b) - GetBValue(a)) * k));
-    };
-    const double k = clampd((std::fabs(x) - 0.3) / 0.7, 0, 1);
-    return mix(GREEN, x < 0 ? BLUE : RED, k);
+inline COLORREF heat(double t, double opt) {  // zielony w normie, dalej plynnie: niebieski = za zimna, czerwony = za goraca
+    const double off = t - opt, k = clampd((std::fabs(off) - TYRE_OK) / (off < 0 ? 25 : 20), 0, 1);
+    const COLORREF to = off < 0 ? BLUE : RED;
+    const auto mix = [&](int a, int b) { return (int)(a + (b - a) * k); };
+    return RGB(mix(GetRValue(GREEN), GetRValue(to)), mix(GetGValue(GREEN), GetGValue(to)), mix(GetBValue(GREEN), GetBValue(to)));
 }
 inline void buildTyres(Scene& s, const Data& d) {
     s.reset(330, 226);
@@ -465,13 +463,15 @@ inline void buildTyres(Scene& s, const Data& d) {
     for (int i = 0; i < 4; i++) {
         const auto& w = d.t.mWheels[i];
         const bool r = i & 1; const float y = i & 2 ? 132.f : 36.f, bx = r ? 194.f : 88.f, tx = r ? 248.f : 8.f;
-        const double temp = w.mTireCarcassTemperature - 273.15, wear = clampd(w.mWear, 0, 1) * 100, opt = w.mOptimalTemp > 20 && w.mOptimalTemp < 200 ? w.mOptimalTemp : 85, lap = d.v.wearLap[i];
+        const double temp = tyreC(w), wear = clampd(w.mWear, 0, 1) * 100, opt = tyreOpt(w), lap = d.v.wearLap[i];
         const UINT al = r ? A_LEFT : A_RIGHT;
         s.text(bx - 8, y - 1, 64, 15, F_SMALL, A_CENTER, DIM, L"%.0f kPa", w.mPressure);
         if (w.mDetached || w.mFlat) { s.rect(bx, y + 16, 48, 62, RED, 7); s.text(bx, y + 16, 48, 62, F_TEXT, A_CENTER, WHITE, w.mDetached ? L"BRAK" : L"KAPEĆ"); }
         else {
             // Trzy pasy bieznika: wewnatrz, srodek, zewnatrz.
-            const COLORREF z[3] = {heat(w.mTemperature[0] - 273.15, opt), heat(w.mTemperature[1] - 273.15, opt), heat(w.mTemperature[2] - 273.15, opt)};
+            // Kolor wynika z pokazanej liczby; pasy roznia sie tylko o tyle, o ile rozni sie powierzchnia (sama stygnie na prostych).
+            const double mean = (w.mTemperature[0] + w.mTemperature[1] + w.mTemperature[2]) / 3;
+            const COLORREF z[3] = {heat(temp + w.mTemperature[0] - mean, opt), heat(temp + w.mTemperature[1] - mean, opt), heat(temp + w.mTemperature[2] - mean, opt)};
             for (int k = 0; k < 3; k++) s.rect(bx + k * 16.5f, y + 16, 15, 62, z[k], 4, 225);
             s.text(bx, y + 16, 48, 62, F_NUM, A_CENTER, WHITE, L"%.0f°", temp);
         }
@@ -629,7 +629,7 @@ inline void buildDamage(Scene& s, const Data& d) {
     s.rect(28, 155, 64, 8, d.t.mDetached ? (d.blink ? RED : LINE) : state(d.rest.aero), 3);                 // skrzydlo
     for (int i = 0; i < 4; i++) {
         const auto& w = d.t.mWheels[i]; const bool right = i & 1; const float y = i & 2 ? 110.f : 52.f;
-        const double temp = w.mTireCarcassTemperature - 273.15, opt = w.mOptimalTemp > 20 && w.mOptimalTemp < 200 ? w.mOptimalTemp : 85, bt = brakeC(w);
+        const double temp = tyreC(w), opt = tyreOpt(w), bt = brakeC(w);
         const COLORREF tyre = w.mDetached ? (d.blink ? RED : LINE) : w.mFlat ? RED : heat(temp, opt);
         s.rect(right ? 85.f : 18.f, y, 17, 29, tyre, 3);
         s.rect(right ? 77.f : 38.f, y + 5, 5, 19, bt > 750 ? RED : bt > 620 ? AMBER : bt < 150 ? BLUE : GREEN, 2);

@@ -33,8 +33,8 @@ inline std::string facts(const View& v, const LMUVehicleTelemetry& t, const LMUS
     s += "\nOpony (temperatura, bieżnik, zużycie na okrążenie, ciśnienie, hamulec):\n";
     for (int i = 0; i < 4; i++) {
         const auto& w = t.mWheels[i];
-        const double c = w.mTireCarcassTemperature - 273.15, opt = w.mOptimalTemp > 20 && w.mOptimalTemp < 200 ? w.mOptimalTemp : 85;
-        add(s, "%s: %.0f st. (%s), %.0f%%, %.1f%%, %.0f kPa, %.0f st.%s\n", WHEEL[i], c, c < opt - 15 ? "za zimna" : c > opt + 15 ? "za gorąca" : "w normie",
+        const double c = tyreC(w), opt = tyreOpt(w);
+        add(s, "%s: %.0f st. (%s), %.0f%%, %.1f%%, %.0f kPa, %.0f st.%s\n", WHEEL[i], c, c < opt - TYRE_OK ? "za zimna" : c > opt + TYRE_OK ? "za gorąca" : "w normie",
             clampd(w.mWear, 0, 1) * 100, v.wearLap[i], w.mPressure, brakeC(w), w.mFlat ? ", KAPEĆ" : "");
     }
     add(s, "\nPaliwo: %.1f l", v.fuel);
@@ -159,9 +159,9 @@ inline std::string local(const std::string& question, const View& v, const LMUVe
     }
     if (has({"opon", "ogumien", "kol", "biezn"})) {
         static const char* const W[] = {"lewa przednia", "prawa przednia", "lewa tylna", "prawa tylna"};
-        int k = 0; double hot = -1e9; for (int i = 0; i < 4; i++) { if (t.mWheels[i].mWear < t.mWheels[k].mWear) k = i; hot = std::fmax(hot, t.mWheels[i].mTireCarcassTemperature - 273.15 - (t.mWheels[i].mOptimalTemp > 20 ? t.mWheels[i].mOptimalTemp : 85)); }
+        int k = 0; double hot = -1e9; for (int i = 0; i < 4; i++) { if (t.mWheels[i].mWear < t.mWheels[k].mWear) k = i; hot = std::fmax(hot, tyreC(t.mWheels[i]) - tyreOpt(t.mWheels[i])); }
         for (int i = 0; i < 4; i++) if (t.mWheels[i].mFlat) return std::string("Masz kapeć, ") + W[i] + ".";
-        add(s, "Najbardziej zużyta jest %s, zostało %.0f procent. %s", W[k], clampd(t.mWheels[k].mWear, 0, 1) * 100, hot > 15 ? "Opony są za gorące." : hot < -15 ? "Opony są za zimne." : "Temperatury w normie.");
+        add(s, "Najbardziej zużyta jest %s, zostało %.0f procent. %s", W[k], clampd(t.mWheels[k].mWear, 0, 1) * 100, hot > TYRE_OK ? "Opony są za gorące." : hot < -TYRE_OK ? "Opony są za zimne." : "Temperatury w normie.");
         return banter::words(s);
     }
     if (has({"padac", "deszcz", "pogod", "mokr", "sucho"})) {
