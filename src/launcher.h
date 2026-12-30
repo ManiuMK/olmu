@@ -394,7 +394,9 @@ private:
             case WM_LBUTTONUP: if (drag_) { const int id = drag_; drag_ = 0; ReleaseCapture(); saveSettings(); if (id == ID_SLIDE) g_voice.say(L"Radio działa. Słyszę cię dobrze.", false, g_main, WM_VOICE); } return 0;
             case WM_CAPTURECHANGED: drag_ = 0; return 0;
             case WM_CTLCOLOREDIT: SetTextColor((HDC)w, WHITE); SetBkColor((HDC)w, CARD); return (LRESULT)editBg_;
-            case WM_CLOSE:
+            case WM_CLOSE: PostMessageW(g_main, WM_CLOSE, 0, 0); return 0;  // prosi system lub inny program: konczymy calosc
+            case WM_SYSCOMMAND:
+                if ((w & 0xFFF0) != SC_CLOSE) break;                         // krzyzyk albo Alt+F4: tylko chowamy okno
                 ShowWindow(h, SW_HIDE); KillTimer(h, 1);
                 if (!told_) { told_ = true; g_userUntil = 0; balloon(L"Overlay działa dalej", L"Czeka na grę przy zegarze. Kliknij tam ikonę, żeby otworzyć launcher."); }
                 return 0;

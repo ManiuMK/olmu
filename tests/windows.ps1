@@ -33,7 +33,7 @@ function Launcher { $h = [W.U]::FindWindow('LMUOverlayLauncher', 'LMU Overlay');
 if (-not (Launcher)) { throw 'launcher sie nie otworzyl' }
 $glowne = [W.U]::FindWindow('LMUOverlayMain', 'LMU Overlay')
 foreach ($i in 0..5) { $null = [W.U]::PostMessage($glowne, 0x111, [IntPtr](700 + $i), [IntPtr]::Zero); Start-Sleep -Milliseconds 700; $null = Dziala; Zrzut "strona$i" }
-$null = [W.U]::PostMessage([W.U]::FindWindow('LMUOverlayLauncher', 'LMU Overlay'), 0x10, [IntPtr]::Zero, [IntPtr]::Zero); Start-Sleep 1; $null = Dziala
+$null = [W.U]::PostMessage([W.U]::FindWindow('LMUOverlayLauncher', 'LMU Overlay'), 0x112, [IntPtr]0xF060, [IntPtr]::Zero); Start-Sleep 1; $null = Dziala
 if (Launcher) { throw 'launcher sie nie zamknal' }
 Start-Process $exe; Start-Sleep 2
 if (-not (Launcher)) { throw 'drugie uruchomienie nie pokazalo launchera' }
