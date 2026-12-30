@@ -39,7 +39,12 @@ constexpr const char* ICON[] = {
     "M3 12 21 12 M7 6 11 6 11 18 7 18 7 6 M14 8.5 18 8.5 18 15.5 14 15.5 14 8.5",
     "M4 20 20 20 M7 5 11 5 11 16 7 16 7 5 M14 10 18 10 18 16 14 16 14 10",
     "M3 12 7 7 12 5.5 17 7 21 12 17 17 12 18.5 7 17 3 12 O12 12 2.6 M4 20 20 4",         // 28 ukryj
-    "M12 3 12 12 M7.5 6 5 9 4.5 13 6.5 17.5 12 20 17.5 17.5 19.5 13 19 9 16.5 6"};       // 29 wylacz                                          // 21 radar
+    "M12 3 12 12 M7.5 6 5 9 4.5 13 6.5 17.5 12 20 17.5 17.5 19.5 13 19 9 16.5 6",        // 29 wylacz
+    "M12 5 12 19 M5 12 19 12",                                                          // 30 dodaj
+    "M4 20 8 19 19 8 16 5 5 16 4 20 M14 7 17 10",                                       // 31 zmien nazwe
+    "M4 7 20 7 M9 7 9 4 15 4 15 7 M6 7 7 20 17 20 18 7 M10 11 10 16 M14 11 14 16",      // 32 usun
+    "M5 4 17 4 17 16 5 16 5 4 M8 20 20 20 20 8 M8 8 14 8 M8 12 12 12",                  // 33 profil
+    "M6 9 12 15 18 9"};                                                                 // 34 rozwin                                          // 21 radar
 
 class Launcher {
 public:
@@ -69,6 +74,25 @@ public:
         if (plan >= 0 || MODELS[g_aiModel].who != CLAUDE_PLAN || !g_ai.hasKey(CLAUDE_PLAN) || g_ai.busy()) return;
         AiJob j; j.check = true; quiet = g_ai.ask(j);
     }
+    // Okienko z pytaniem o profil: ID_PNEW, ID_PREN, ID_PDEL; 0 = zamknij.
+    void ask(int what) {
+        ask_ = what; wrong_ = nullptr;
+        SetWindowTextW(edit_, what == ID_PREN ? g_profiles.active.c_str() : L"");
+        SendMessageW(edit_, EM_SETLIMITTEXT, what ? Profiles::LEN : 300, 0);
+        placeEdit();
+        if (what == ID_PNEW || what == ID_PREN) { SetFocus(edit_); SendMessageW(edit_, EM_SETSEL, 0, -1); } else SetFocus(hwnd);
+        redraw();
+    }
+    bool answer() {  // true = profil sie zmienil
+        if (!ask_) return false;
+        if (ask_ == ID_PDEL) { const bool ok = g_profiles.remove(); ask(0); return ok; }
+        wchar_t w[64] = {}; GetWindowTextW(edit_, w, 64);
+        wrong_ = ask_ == ID_PNEW ? g_profiles.create(w) : g_profiles.rename(w);
+        if (wrong_) { redraw(); return false; }
+        ask(0);
+        return true;
+    }
+    bool asking() const { return ask_ != 0; }
     std::string typed() {             // tekst z pola rozmowy; czysci pole
         wchar_t w[400] = {}; char u[1300] = {};
         GetWindowTextW(edit_, w, 400);
@@ -91,6 +115,7 @@ private:
     Canvas pv_, thumb_[P_COUNT]; int thumbKey_[P_COUNT] = {}; Scene scene_;
     std::vector<Hit> hits_;
     unsigned long long last_ = 0;
+    int ask_ = 0; const wchar_t* wrong_ = nullptr;
     float top_ = 0, bottom_ = H;      // obszar rysowania (przewijana rozmowa)
 
     // ---- okno ----
@@ -138,7 +163,28 @@ private:
         heroTint_ = 0; hero_.clear();
         for (int& t : thumbKey_) t = 0;
         SendMessageW(edit_, WM_SETFONT, (WPARAM)font_[BODY], TRUE);
-        SetWindowPos(edit_, nullptr, X(L + 18), X(H - 58), X(CW - 250), X(24), SWP_NOZORDER);
+        placeEdit();
+    }
+    static constexpr int AW = 460, AH = 214, AX = L + (CW - AW) / 2, AY = 250;  // okienko z pytaniem
+    void placeEdit() {  // jedno pole tekstowe: rozmowa albo nazwa profilu
+        if (ask_) SetWindowPos(edit_, nullptr, X(AX + 38), X(AY + 87), X(AW - 76), X(24), SWP_NOZORDER);
+        else SetWindowPos(edit_, nullptr, X(L + 18), X(H - 58), X(CW - 250), X(24), SWP_NOZORDER);
+        ShowWindow(edit_, ask_ ? (ask_ == ID_PDEL ? SW_HIDE : SW_SHOW) : page_ == TALK ? SW_SHOW : SW_HIDE);
+    }
+    void question() {
+        hits_.clear();
+        box(0, 0, W, H, 0, RGB(4, 6, 9), 170);
+        box(AX - 1, AY - 1, AW + 2, AH + 2, 7, HAIR); box(AX, AY, AW, AH, 6, CARD); box(AX, AY, AW, 3, 1, g_accent);
+        icon(AX + 24, AY + 22, 22, ask_ == ID_PNEW ? 30 : ask_ == ID_PREN ? 31 : 32, g_accent, 2);
+        text(AX + 56, AY + 18, AW - 80, 30, H2, WHITE, ask_ == ID_PNEW ? L"Nowy profil" : ask_ == ID_PREN ? L"Zmień nazwę profilu" : L"Usunąć profil?");
+        if (ask_ == ID_PDEL) { const std::wstring t = L"„" + g_profiles.active + L"” zniknie razem ze swoim układem overlayów. Tego nie da się cofnąć."; text(AX + 24, AY + 62, AW - 48, 60, BODY, DIM, t.c_str(), DT_WORDBREAK); }
+        else {
+            if (ask_ == ID_PNEW) text(AX + 24, AY + 50, AW - 48, 22, SMALL, DIM, L"Zacznie jako kopia tego, co masz teraz.");
+            box(AX + 24, AY + 78, AW - 48, 42, 4, wrong_ ? RED : HOVER); box(AX + 25, AY + 79, AW - 50, 40, 3, CARD);
+            if (wrong_) text(AX + 24, AY + 124, AW - 48, 22, SMALL, RED, wrong_);
+        }
+        const wchar_t* ok = ask_ == ID_PNEW ? L"UTWÓRZ" : ask_ == ID_PREN ? L"ZAPISZ" : L"USUŃ"; const float w = wide(LABEL, ok) + 34, c = wide(LABEL, L"ANULUJ") + 34;
+        button(AX + AW - 24 - w, AY + AH - 54, ok, ID_ASK_OK, true, w); button(AX + AW - 34 - w - c, AY + AH - 54, L"ANULUJ", ID_ASK_NO, false, c);
     }
     // Obrazek z zasobow, przeskalowany tak, by wypelnil prostokat.
     static void picture(int id, int w, int h, std::vector<DWORD>& out, float focusX) {
@@ -189,7 +235,7 @@ private:
             p = mixc(r, GetRValue(g_accent)) << 16 | mixc(g, GetGValue(g_accent)) << 8 | mixc(b, GetBValue(g_accent));
         }
     }
-    void go(int p) { page_ = p; hover_ = 0; ShowWindow(edit_, p == TALK ? SW_SHOW : SW_HIDE); if (p == TALK && visible()) SetFocus(edit_); redraw(); }
+    void go(int p) { if (ask_) ask(0); page_ = p; hover_ = 0; ShowWindow(edit_, p == TALK ? SW_SHOW : SW_HIDE); if (p == TALK && visible()) SetFocus(edit_); redraw(); }
     int X(double v) const { return (int)std::floor(v * k_ + 0.5); }
 
     // ---- rysowanie ----
@@ -472,6 +518,9 @@ private:
     float sessions(float y) {
         float x = L;
         for (int i = 0; i < LAYOUTS; i++) x = choice(x, y, LAYOUT_DEF[i].title, i == g_layout, ID_LAYOUT + i, 128);
+        // Profil: caly zestaw pod wlasna nazwa.
+        const std::wstring p = g_profiles.active; const float pw = min(270.f, wide(LABEL, p.c_str()) + 84); const bool ph = hit(x + 16, y, pw, 32, ID_PMENU);
+        box(x + 16, y, pw, 32, 3, ph ? HOVER : CARD2); icon(x + 26, y + 7, 18, 33, g_accent, 1.7f); text(x + 52, y, pw - 82, 31, LABEL, WHITE, p.c_str()); icon(x + 16 + pw - 26, y + 8, 16, 34, DIM, 2);
         const wchar_t* a = L"AUTO"; const float aw = wide(LABEL, a) + 62;
         hit(R - aw, y, aw, 32, ID_AUTO); text(R - aw, y, aw - 52, 31, LABEL, g_autoLayout ? WHITE : DIM, a, DT_SINGLELINE | DT_VCENTER | DT_RIGHT); knob(R - 40, y + 5, g_autoLayout);
         return y + 44;
@@ -716,6 +765,7 @@ private:
         if (hit(W - 48, 0, 48, BAR, ID_LAPS + 91)) box(W - 48, 0, 48, BAR, 0, RGB(200, 40, 50));
         seg(W - 78, 20, W - 66, 20, 1.5f, WHITE); seg(W - 30, 13, W - 18, 25, 1.5f, WHITE); seg(W - 18, 13, W - 30, 25, 1.5f, WHITE);
         switch (page_) { case HOME: home(); break; case OVER: overlays(); break; case PLACE: screen(); break; case TALK: talk(); break; case VOICE: voice(); break; case BRAIN: brains(); break; default: settings(); }
+        if (ask_) question();
         GdiFlush();
     }
     // Odcisk tego, co widac: bez zmiany nie rysujemy.
@@ -802,6 +852,8 @@ private:
             case WM_CAPTURECHANGED: if (drag_) drop(); return 0;
             case WM_CTLCOLOREDIT: SetTextColor((HDC)w, WHITE); SetBkColor((HDC)w, CARD); return (LRESULT)editBg_;
             case WM_CLOSE: PostMessageW(g_main, WM_CLOSE, 0, 0); return 0;  // prosi system lub inny program: konczymy calosc
+            case WM_KEYDOWN: if (ask_ && (w == VK_RETURN || w == VK_ESCAPE)) PostMessageW(g_main, WM_COMMAND, w == VK_RETURN ? ID_ASK_OK : ID_ASK_NO, 0); return 0;
+            case WM_MEASUREITEM: case WM_DRAWITEM: return SendMessageW(g_main, m, w, l);  // menu profili
             case WM_SYSCOMMAND: if ((w & 0xFFF0) != SC_CLOSE) break; hide(); return 0;  // Alt+F4 tylko chowa okno
         }
         return DefWindowProcW(h, m, w, l);
@@ -835,13 +887,14 @@ public:
 static Launcher g_launcher;
 LRESULT CALLBACK Launcher::proc(HWND h, UINT m, WPARAM w, LPARAM l) { return g_launcher.hwnd == h || !g_launcher.hwnd ? g_launcher.on(h, m, w, l) : DefWindowProcW(h, m, w, l); }
 LRESULT CALLBACK Launcher::editProc(HWND h, UINT m, WPARAM w, LPARAM l) {
-    if (m == WM_KEYDOWN && w == VK_RETURN) { PostMessageW(g_main, WM_COMMAND, ID_SEND, 0); return 0; }
-    if (m == WM_CHAR && w == VK_RETURN) return 0;  // bez pikniecia
+    if (m == WM_KEYDOWN && w == VK_RETURN) { PostMessageW(g_main, WM_COMMAND, g_launcher.asking() ? ID_ASK_OK : ID_SEND, 0); return 0; }
+    if (m == WM_KEYDOWN && w == VK_ESCAPE && g_launcher.asking()) { PostMessageW(g_main, WM_COMMAND, ID_ASK_NO, 0); return 0; }
+    if (m == WM_CHAR && (w == VK_RETURN || w == VK_ESCAPE)) return 0;  // bez pikniecia
     const LRESULT r = CallWindowProcW(g_launcher.old_, h, m, w, l);
     if (m == WM_PAINT && !GetWindowTextLengthW(h)) {  // podpowiedz w pustym polu
         RECT c; GetClientRect(h, &c); c.left += 4;
         const HDC dc = GetDC(h); SelectObject(dc, g_launcher.font_[BODY]); SetBkMode(dc, TRANSPARENT); SetTextColor(dc, FAINT);
-        DrawTextW(dc, L"Napisz pytanie i naciśnij Enter", -1, &c, DT_SINGLELINE); ReleaseDC(h, dc);
+        DrawTextW(dc, g_launcher.asking() ? L"Np. Hypercar albo Le Mans nocą" : L"Napisz pytanie i naciśnij Enter", -1, &c, DT_SINGLELINE); ReleaseDC(h, dc);
     }
     if (m == WM_CHAR || m == WM_SETTEXT) InvalidateRect(h, nullptr, TRUE);
     return r;

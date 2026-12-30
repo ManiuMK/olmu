@@ -28,11 +28,24 @@ function Zamknij {
 Uruchom .\LMU-Overlay-Setup.exe '/S /UPDATE' 90
 if ((Get-ItemProperty $klucz).DisplayVersion -ne $env:WERSJA) { throw 'zla wersja na liscie programow' }
 Start-Sleep 6; $null = Dziala; Zrzut 'launcher'
-Add-Type -Namespace W -Name U -MemberDefinition '[DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern System.IntPtr FindWindow(string c, string t); [DllImport("user32.dll")] public static extern bool IsWindowVisible(System.IntPtr h); [DllImport("user32.dll")] public static extern bool PostMessage(System.IntPtr h, uint m, System.IntPtr w, System.IntPtr l);'
+Add-Type -Namespace W -Name U -MemberDefinition '[DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern System.IntPtr FindWindow(string c, string t); [DllImport("user32.dll")] public static extern bool IsWindowVisible(System.IntPtr h); [DllImport("user32.dll")] public static extern bool PostMessage(System.IntPtr h, uint m, System.IntPtr w, System.IntPtr l); [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern System.IntPtr FindWindowEx(System.IntPtr p, System.IntPtr a, string c, string t); [DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern System.IntPtr SendMessage(System.IntPtr h, uint m, System.IntPtr w, string l);'
 function Launcher { $h = [W.U]::FindWindow('LMUOverlayLauncher', 'LMU Overlay'); $h -ne [IntPtr]::Zero -and [W.U]::IsWindowVisible($h) }
 if (-not (Launcher)) { throw 'launcher sie nie otworzyl' }
 $glowne = [W.U]::FindWindow('LMUOverlayMain', 'LMU Overlay')
 foreach ($i in 0..6) { $null = [W.U]::PostMessage($glowne, 0x111, [IntPtr](700 + $i), [IntPtr]::Zero); Start-Sleep -Milliseconds 700; $null = Dziala; Zrzut "strona$i" }
+# Profile: nowy z polska nazwa, zmiana tylko w nim, powrot do pierwszego, zmiana nazwy i usuniecie.
+function Polecenie($id) { $null = [W.U]::PostMessage($glowne, 0x111, [IntPtr]$id, [IntPtr]::Zero); Start-Sleep -Milliseconds 1200; $null = Dziala }
+function Nazwa($t) { $l = [W.U]::FindWindow('LMUOverlayLauncher', 'LMU Overlay'); $null = [W.U]::SendMessage([W.U]::FindWindowEx($l, [IntPtr]::Zero, 'Edit', [NullString]::Value), 0xC, [IntPtr]::Zero, $t) }
+function Paliwo($plik) { $w = 0; foreach ($l in Get-Content $plik) { if ($l -match '^\[') { $w = $l -eq '[race.fuel]' } elseif ($w -and $l -match '^enabled=(\d)') { return $matches[1] } }; throw "brak panelu w $plik" }
+$s = [string][char]0x15B; $domyslny = "$dir\profile\Domy${s}lny.ini"; $nocny = "$dir\profile\Nocny wy${s}cig.ini"
+Polecenie 345; Nazwa "Nocny wy${s}cig"; Zrzut 'nowy-profil'; Polecenie 349
+if (-not (Test-Path $domyslny) -or -not (Test-Path $nocny)) { Get-ChildItem "$dir\profile" | Out-Host; throw 'profil sie nie zapisal' }
+Polecenie 106; Polecenie 320
+if ((Paliwo $nocny) -ne 0 -or (Paliwo $domyslny) -ne 1 -or (Paliwo "$dir\LMU-Overlay.ini") -ne 1) { throw 'profile sie pomieszaly' }
+Polecenie 321; if ((Paliwo "$dir\LMU-Overlay.ini") -ne 0) { throw 'profil sie nie wczytal' }
+Polecenie 346; Nazwa 'Sprint'; Polecenie 349; if ((Test-Path $nocny) -or -not (Test-Path "$dir\profile\Sprint.ini")) { throw 'zmiana nazwy nie dziala' }
+Polecenie 347; Polecenie 349; if ((Test-Path "$dir\profile\Sprint.ini") -or (Paliwo "$dir\LMU-Overlay.ini") -ne 1) { throw 'usuwanie profilu nie dziala' }
+Write-Host 'profile OK'
 $null = [W.U]::PostMessage([W.U]::FindWindow('LMUOverlayLauncher', 'LMU Overlay'), 0x112, [IntPtr]0xF060, [IntPtr]::Zero); Start-Sleep 1; $null = Dziala
 if (Launcher) { throw 'launcher sie nie zamknal' }
 Start-Process $exe; Start-Sleep 2

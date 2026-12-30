@@ -1,5 +1,9 @@
 # Zmiany
 
+## 2.6.0
+
+- Profile: cały zestaw overlayów (co jest włączone, położenia, rozmiary, szerokości i kolory) pod własną nazwą. Przełącza się je na stronach `Overlaye` i `Układ ekranu` albo w menu pod prawym przyciskiem. Zmiany zapisują się same w aktywnym profilu.
+
 ## 2.5.0
 
 - Rozciąganie overlayów na boki, do 250% szerokości: za lewą lub prawą krawędź na ekranie i na miniaturze albo suwakiem `Szerokość` na stronie `Overlaye`. Litery i rysunki się nie zniekształcają.

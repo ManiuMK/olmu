@@ -150,6 +150,8 @@ Section "Uninstall"
     Delete "$INSTDIR\groq.key"
     Delete "$INSTDIR\voice.log"
     Delete "$INSTDIR\maps\*.map"
+    Delete "$INSTDIR\profile\*.ini"
+    RMDir "$INSTDIR\profile"
     RMDir "$INSTDIR\maps"
   keep:
   ; Tylko nasze pliki i podfoldery, nigdy caly folder wybrany przez uzytkownika.

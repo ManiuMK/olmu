@@ -202,7 +202,7 @@ constexpr int LAYOUTS = 3;
 constexpr struct { const wchar_t *key, *label, *title; } LAYOUT_DEF[LAYOUTS] = {
     {L"practice", L"Trening", L"TRENING"}, {L"qualify", L"Kwalifikacje", L"KWALIFIKACJE"}, {L"race", L"Wyścig", L"WYŚCIG"}};
 constexpr int SCALES[] = {75, 100, 125, 150, 200}, LAYOUT = 3;
-enum { ID_EDIT = 1, ID_EXIT, ID_RESET, ID_FOCUS, ID_AUTO, ID_COPY, ID_VOICE, ID_SPOTTER, ID_BEEP, ID_TEST, ID_RADIO, ID_WINVOICE, ID_PANEL = 100, ID_SCALE = 200, ID_LAYOUT = 300, ID_TONE = 400, ID_HUMOR = 500, ID_AIMODE = 520, ID_MODEL = 540, ID_KEY = 560, ID_AITEST, ID_TALK = 580, ID_LEARN, ID_UNLEARN, ID_EARS, ID_AIERR, ID_GETVOICE, ID_LOGIN, ID_UPDATE = 600, ID_AUTOUPDATE, ID_LAUNCHER = 620, ID_GAME, ID_AUTOSTART, ID_FOLDER, ID_SEND, ID_ACCENT = 630, ID_ASK = 640, ID_ME = 650, ID_ALIGN = 660, ID_MENU = 670, ID_DONE, ID_PLAIN, ID_NAV = 700, ID_SLIDE = 720, ID_PICK = 740, ID_THUMB = 760, ID_LAPS = 800, ID_EDGE = 900 };
+enum { ID_EDIT = 1, ID_EXIT, ID_RESET, ID_FOCUS, ID_AUTO, ID_COPY, ID_VOICE, ID_SPOTTER, ID_BEEP, ID_TEST, ID_RADIO, ID_WINVOICE, ID_PANEL = 100, ID_SCALE = 200, ID_LAYOUT = 300, ID_PROFILE = 320, ID_PNEW = 345, ID_PREN, ID_PDEL, ID_PMENU, ID_ASK_OK, ID_ASK_NO, ID_TONE = 400, ID_HUMOR = 500, ID_AIMODE = 520, ID_MODEL = 540, ID_KEY = 560, ID_AITEST, ID_TALK = 580, ID_LEARN, ID_UNLEARN, ID_EARS, ID_AIERR, ID_GETVOICE, ID_LOGIN, ID_UPDATE = 600, ID_AUTOUPDATE, ID_LAUNCHER = 620, ID_GAME, ID_AUTOSTART, ID_FOLDER, ID_SEND, ID_ACCENT = 630, ID_ASK = 640, ID_ME = 650, ID_ALIGN = 660, ID_MENU = 670, ID_DONE, ID_PLAIN, ID_NAV = 700, ID_SLIDE = 720, ID_PICK = 740, ID_THUMB = 760, ID_LAPS = 800, ID_EDGE = 900 };
 constexpr const wchar_t* HUMOR[] = {L"Poważny", L"Czasem zażartuje", L"Komik"};
 enum { AI_OFF, AI_KEY, AI_3LAPS, AI_LAP, AI_MODES };
 constexpr const wchar_t* AI_MODE[AI_MODES] = {L"Wyłączone", L"Tylko gdy pytam (rozmowa, Ctrl+Shift+F10)", L"Gdy pytam, co 3 okrążenia i na mecie", L"Gdy pytam, co okrążenie i na mecie"};
@@ -266,11 +266,13 @@ static bool g_edit = false, g_hideUnfocused = true, g_live = false, g_haveView =
 static double g_lastEt = -1;
 static ULONGLONG g_lastChange = 0;
 
-int iniGet(const wchar_t* sec, const wchar_t* key, int def) { return GetPrivateProfileIntW(sec, key, def, g_ini); }
+static const wchar_t* g_iniAt = g_ini;  // plik, na ktorym dzialaja iniGet i iniStr; profil podstawia tu swoj
+struct At { std::wstring file; explicit At(const std::wstring& f) : file(f) { g_iniAt = file.c_str(); } ~At() { g_iniAt = g_ini; } At(const At&) = delete; };
+int iniGet(const wchar_t* sec, const wchar_t* key, int def) { return GetPrivateProfileIntW(sec, key, def, g_iniAt); }
 void iniStr(const wchar_t* sec, const wchar_t* key, const wchar_t* fmt, ...) {
     wchar_t b[32] = {};
     va_list ap; va_start(ap, fmt); _vsnwprintf(b, 31, fmt, ap); va_end(ap);
-    WritePrivateProfileStringW(sec, key, b, g_ini);
+    WritePrivateProfileStringW(sec, key, b, g_iniAt);
 }
 
 Place& place(int i) { return g_place[g_layout][i]; }
@@ -279,18 +281,31 @@ double panelW(int i) { return DEFS[i].w * place(i).wide / 100.0; }  // szerokosc
 void buildPanel(int i, Scene& s, const Data& d) { DEFS[i].build(s, d); s.stretch(place(i).wide / 100.f); }
 int px(double v, double k) { return (int)std::floor(v * k + 0.5); }
 
-void saveSettings() {
+// Wyglad overlayow: to, co sklada sie na profil.
+void saveLook() {
     iniStr(L"overlay", L"layout", L"%d", LAYOUT);
     iniStr(L"overlay", L"scale", L"%d", g_scale);
     iniStr(L"overlay", L"opacity", L"%d", g_opacity);
     iniStr(L"overlay", L"accent", L"%02X%02X%02X", GetRValue(g_accent), GetGValue(g_accent), GetBValue(g_accent));
     iniStr(L"overlay", L"my_row", L"%02X%02X%02X", GetRValue(g_me), GetGValue(g_me), GetBValue(g_me));
+    iniStr(L"overlay", L"auto_layout", L"%d", g_autoLayout);
+    for (int k = 0; k < LAYOUTS; k++) for (int i = 0; i < P_MENU; i++) {
+        const Place& p = g_place[k][i];
+        wchar_t sec[40], b[120]; _snwprintf(sec, 40, L"%ls.%ls", LAYOUT_DEF[k].key, DEFS[i].key);
+        const int n = _snwprintf(b, 118, L"enabled=%d\nx=%d\ny=%d\nsize=%d\nwidth=%d\n", p.enabled, p.x, p.y, p.size, p.wide);
+        if (n <= 0 || n >= 118) continue;
+        for (int c = 0; c < n; c++) if (b[c] == L'\n') b[c] = 0;  // cala sekcja naraz: kilka razy mniej zapisow na dysk
+        b[n] = 0;
+        WritePrivateProfileSectionW(sec, b, g_iniAt);
+    }
+}
+void saveSettings() {
+    saveLook();
     iniStr(L"overlay", L"hide_when_unfocused", L"%d", g_hideUnfocused);
     iniStr(L"strategy", L"fuel_ratio", L"%.2f", g_ratioIni);
     iniStr(L"strategy", L"max_saving_percent", L"%d", g_maxSaving);
     iniStr(L"overlay", L"last_layout", L"%d", g_layout);
     iniStr(L"overlay", L"auto_update", L"%d", g_autoUpdate);
-    iniStr(L"overlay", L"auto_layout", L"%d", g_autoLayout);
     iniStr(L"voice", L"enabled", L"%d", g_voiceOn);
     iniStr(L"voice", L"spotter", L"%d", g_spotterOn);
     iniStr(L"voice", L"lift_beep", L"%d", g_beepOn);
@@ -305,15 +320,6 @@ void saveSettings() {
     iniStr(L"voice", L"radio", L"%d", (int)g_voice.radio);
     iniStr(L"voice", L"pitch", L"%d", g_voice.tone);
     iniStr(L"voice", L"windows_voice", L"%d", (int)g_voice.useWindows);
-    for (int k = 0; k < LAYOUTS; k++) for (int i = 0; i < P_MENU; i++) {
-        const Place& p = g_place[k][i];
-        wchar_t sec[40]; _snwprintf(sec, 40, L"%ls.%ls", LAYOUT_DEF[k].key, DEFS[i].key);
-        iniStr(sec, L"enabled", L"%d", p.enabled);
-        iniStr(sec, L"x", L"%d", p.x);
-        iniStr(sec, L"y", L"%d", p.y);
-        iniStr(sec, L"size", L"%d", p.size);
-        iniStr(sec, L"width", L"%d", p.wide);
-    }
 }
 
 void applySize(int i) {
@@ -335,46 +341,22 @@ void defaultPositions() {
     }
 }
 
-bool loadSettings() {  // true = nowy uklad, trzeba pokazac tryb ustawiania
+bool loadLook() {  // true = zapis ze starszego wygladu: polozenia ustawione od nowa
     const int sh = GetSystemMetrics(SM_CYSCREEN);
     const bool fresh = iniGet(L"overlay", L"layout", 0) != LAYOUT;
     g_scale = (int)clampd(iniGet(L"overlay", L"scale", sh * 10 / 108), 50, 300);
     if (fresh) g_scale = (int)clampd(sh * 10 / 108, 60, 300);  // nowy wyglad: inne wymiary, wiec polozenia od nowa; wlaczone panele zostaja
     g_opacity = (int)clampd(iniGet(L"overlay", L"opacity", 88), 0, 100);
     if (fresh) g_opacity = 88;
-    g_hideUnfocused = iniGet(L"overlay", L"hide_when_unfocused", 1) != 0;
     wchar_t b[16];
-    GetPrivateProfileStringW(L"overlay", L"accent", L"00D6BE", b, 16, g_ini);
+    GetPrivateProfileStringW(L"overlay", L"accent", L"00D6BE", b, 16, g_iniAt);
     const unsigned long c = wcstoul(b, nullptr, 16);
     g_accent = RGB(c >> 16 & 255, c >> 8 & 255, c & 255);
-    GetPrivateProfileStringW(L"overlay", L"my_row", L"DE1C2A", b, 16, g_ini);
+    GetPrivateProfileStringW(L"overlay", L"my_row", L"DE1C2A", b, 16, g_iniAt);
     const unsigned long r = wcstoul(b, nullptr, 16);
     g_me = RGB(r >> 16 & 255, r >> 8 & 255, r & 255);
-    GetPrivateProfileStringW(L"strategy", L"fuel_ratio", L"0", b, 16, g_ini);
-    for (wchar_t* q = b; *q; q++) if (*q == L',') *q = L'.';
-    g_ratioIni = clampd(wcstod(b, nullptr), 0, 2);  // 0 = czytaj z menu pitstopu w grze
-    g_maxSaving = (int)clampd(iniGet(L"strategy", L"max_saving_percent", 8), 0, 20);
-    g_logic.setMaxSaving(g_maxSaving / 100.0);
     g_autoLayout = iniGet(L"overlay", L"auto_layout", 1) != 0;
-    g_voiceOn = iniGet(L"voice", L"enabled", 1) != 0;
-    g_spotterOn = iniGet(L"voice", L"spotter", 1) != 0;
-    g_beepOn = iniGet(L"voice", L"lift_beep", 1) != 0;
-    g_voice.volume = (int)clampd(iniGet(L"voice", L"volume", 90), 0, 100);
-    g_voice.rate = (int)clampd((int)iniGet(L"voice", L"rate", 1), -10, 10);
-    g_joker.level = (int)clampd(iniGet(L"voice", L"humor", 2), 0, 2);
-    g_aiMode = (int)clampd(iniGet(L"ai", L"mode", AI_OFF), 0, AI_MODES - 1);
-    g_aiModel = (int)clampd(iniGet(L"ai", L"model", FREE_MODEL), 0, (int)ARRAYSIZE(MODELS) - 1);
-    g_aiOffByUser = iniGet(L"ai", L"off_by_user", 0) != 0;
-    g_btn.device = iniGet(L"talk", L"device", 0);
-    g_btn.button = iniGet(L"talk", L"button", 0);
-    g_autoUpdate = iniGet(L"overlay", L"auto_update", 1) != 0;
-    g_update.testPort = iniGet(L"overlay", L"test_update_port", 0);
-    g_ai.testPort = iniGet(L"ai", L"test_port", 0);
-    g_ai.testPlan = iniGet(L"ai", L"test_plan", 0) != 0;
-    g_voice.radio = iniGet(L"voice", L"radio", 1) != 0;
-    g_voice.tone = (int)clampd((int)iniGet(L"voice", L"pitch", 1), -8, 8);
-    g_voice.useWindows = iniGet(L"voice", L"windows_voice", 0) != 0;
-    if (iniGet(L"voice", L"log", 0)) _snwprintf(g_voice.logPath, MAX_PATH - 1, L"%lsvoice.log", g_dir);
+    const int shown = g_layout;
     for (g_layout = 0; g_layout < LAYOUTS; g_layout++) {
         // Wspolne sekcje ze starszej wersji ([fuel], [map]...) sa punktem wyjscia dla wszystkich trzech ukladow.
         for (int i = 0; i < P_COUNT; i++) {
@@ -399,6 +381,38 @@ bool loadSettings() {  // true = nowy uklad, trzeba pokazac tryb ustawiania
             if (MonitorFromPoint({x + 40, y + 20}, MONITOR_DEFAULTTONULL)) { p.x = x; p.y = y; }
         }
     }
+    g_layout = shown;
+    return fresh;
+}
+
+bool loadSettings() {  // true = nowy uklad
+    const bool fresh = loadLook();
+    g_hideUnfocused = iniGet(L"overlay", L"hide_when_unfocused", 1) != 0;
+    wchar_t b[16];
+    GetPrivateProfileStringW(L"strategy", L"fuel_ratio", L"0", b, 16, g_ini);
+    for (wchar_t* q = b; *q; q++) if (*q == L',') *q = L'.';
+    g_ratioIni = clampd(wcstod(b, nullptr), 0, 2);  // 0 = czytaj z menu pitstopu w grze
+    g_maxSaving = (int)clampd(iniGet(L"strategy", L"max_saving_percent", 8), 0, 20);
+    g_logic.setMaxSaving(g_maxSaving / 100.0);
+    g_voiceOn = iniGet(L"voice", L"enabled", 1) != 0;
+    g_spotterOn = iniGet(L"voice", L"spotter", 1) != 0;
+    g_beepOn = iniGet(L"voice", L"lift_beep", 1) != 0;
+    g_voice.volume = (int)clampd(iniGet(L"voice", L"volume", 90), 0, 100);
+    g_voice.rate = (int)clampd((int)iniGet(L"voice", L"rate", 1), -10, 10);
+    g_joker.level = (int)clampd(iniGet(L"voice", L"humor", 2), 0, 2);
+    g_aiMode = (int)clampd(iniGet(L"ai", L"mode", AI_OFF), 0, AI_MODES - 1);
+    g_aiModel = (int)clampd(iniGet(L"ai", L"model", FREE_MODEL), 0, (int)ARRAYSIZE(MODELS) - 1);
+    g_aiOffByUser = iniGet(L"ai", L"off_by_user", 0) != 0;
+    g_btn.device = iniGet(L"talk", L"device", 0);
+    g_btn.button = iniGet(L"talk", L"button", 0);
+    g_autoUpdate = iniGet(L"overlay", L"auto_update", 1) != 0;
+    g_update.testPort = iniGet(L"overlay", L"test_update_port", 0);
+    g_ai.testPort = iniGet(L"ai", L"test_port", 0);
+    g_ai.testPlan = iniGet(L"ai", L"test_plan", 0) != 0;
+    g_voice.radio = iniGet(L"voice", L"radio", 1) != 0;
+    g_voice.tone = (int)clampd((int)iniGet(L"voice", L"pitch", 1), -8, 8);
+    g_voice.useWindows = iniGet(L"voice", L"windows_voice", 0) != 0;
+    if (iniGet(L"voice", L"log", 0)) _snwprintf(g_voice.logPath, MAX_PATH - 1, L"%lsvoice.log", g_dir);
     g_layout = (int)clampd(iniGet(L"overlay", L"last_layout", 2), 0, LAYOUTS - 1);
     return fresh;
 }
@@ -1143,6 +1157,7 @@ void balloon(const wchar_t* title, const wchar_t* text) {
     Shell_NotifyIconW(NIM_MODIFY, &n);
 }
 
+#include "profiles.h"
 #include "launcher.h"
 void stepAside(bool on) { g_launcher.stepAside(on); }
 void planState(int s) { g_launcher.plan = s; g_launcher.redraw(); }
@@ -1150,6 +1165,21 @@ bool quietCheck() { const bool q = g_launcher.quiet; g_launcher.quiet = false; r
 
 #include "menu.h"
 
+void profileItems(DarkMenu& d, HMENU m) {
+    const auto v = g_profiles.list();
+    for (size_t i = 0; i < v.size(); i++) d.add(m, ID_PROFILE + i, v[i].c_str(), v[i] == g_profiles.active ? DarkMenu::CHECK : 0);
+    d.line(m);
+    d.add(m, ID_PNEW, L"Nowy profil (kopia tego)...", 0, 30); d.add(m, ID_PREN, L"Zmień nazwę...", 0, 31);
+    d.add(m, ID_PDEL, L"Usuń ten profil...", v.size() > 1 ? 0 : DarkMenu::OFF, 32);
+}
+void showProfiles() {  // lista pod przyciskiem w launcherze
+    DarkMenu d; profileItems(d, d.root);
+    if (const int id = d.show(g_launcher.hwnd ? g_launcher.hwnd : g_main)) PostMessageW(g_main, WM_COMMAND, id, 0);
+}
+void profileChanged() {
+    for (int i = 0; i < P_COUNT; i++) applySize(i);
+    saveSettings(); tick(); g_launcher.redraw();
+}
 void showMenu() {
     DarkMenu d; const HMENU m = d.root; wchar_t b[96];
     const auto on = [](bool x) { return x ? DarkMenu::CHECK : 0; };
@@ -1167,6 +1197,7 @@ void showMenu() {
         if (!g_edit) d.add(m, ID_EDIT, L"Ustaw overlaye na ekranie\tCtrl+Shift+F9", 0, 2);
         d.line(m);
     }
+    profileItems(d, d.sub(m, (L"Profil: " + g_profiles.active).c_str(), 33));
     const HMENU ov = d.sub(m, L"Overlaye", 1);
     for (int i = 0; i < P_MENU; i++) d.add(ov, ID_PANEL + i, Launcher::info(i).name, on(place(i).enabled), Launcher::info(i).ic);
     _snwprintf(b, 96, L"Układ: %ls", LAYOUT_DEF[g_layout].label);
@@ -1208,6 +1239,15 @@ void command(int id) {
     if (id == ID_EXIT) { DestroyWindow(g_main); return; }
     if (id == ID_DONE) { if (g_edit) setEdit(false); return; }
     if (id == ID_MENU) { g_target = -1; showMenu(); return; }
+    if (id >= ID_PROFILE && id < ID_PROFILE + Profiles::MOST) {
+        const auto v = g_profiles.list(); const size_t k = id - ID_PROFILE;
+        if (k < v.size() && g_profiles.use(v[k])) profileChanged();
+        return;
+    }
+    if (id == ID_PMENU) { showProfiles(); return; }
+    if (id == ID_PNEW || id == ID_PREN || id == ID_PDEL) { if (g_edit) setEdit(false); g_launcher.open(); g_launcher.ask(id); return; }
+    if (id == ID_ASK_OK) { if (g_launcher.answer()) profileChanged(); return; }
+    if (id == ID_ASK_NO) { g_launcher.ask(0); return; }
     if (id == ID_PLAIN) { if (g_target >= 0) { place(g_target).size = place(g_target).wide = 100; applySize(g_target); saveSettings(); tick(); } return; }
     if (id == ID_LAUNCHER) {
         if (g_edit) setEdit(false);
@@ -1379,8 +1419,8 @@ LRESULT CALLBACK mainProc(HWND h, UINT m, WPARAM w, LPARAM l) {
             if (w == Voice::NO_POLISH_VOICE)
                 balloon(L"Brak polskiego głosu", L"Ustawienia Windows > Czas i język > Mowa > Dodaj głosy > Polski. Potem uruchom overlay ponownie.");
             return 0;
-        case WM_DESTROY: g_ai.shutdown(); saveSettings(); trayIcon(false); PostQuitMessage(0); return 0;
-        case WM_ENDSESSION: if (w) saveSettings(); return 0;
+        case WM_DESTROY: g_ai.shutdown(); saveSettings(); g_profiles.store(); trayIcon(false); PostQuitMessage(0); return 0;
+        case WM_ENDSESSION: if (w) { saveSettings(); g_profiles.store(); } return 0;
     }
     return DefWindowProcW(h, m, w, l);
 }
@@ -1421,6 +1461,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR args, int) {
     g_taskbarMsg = RegisterWindowMessageW(L"TaskbarCreated");
     g_main = CreateWindowExW(WS_EX_TOOLWINDOW, L"LMUOverlayMain", L"LMU Overlay", WS_POPUP, 0, 0, 0, 0, nullptr, nullptr, inst, nullptr);
     const bool setup = loadSettings();
+    g_profiles.load();
     for (int i = 0; i < P_COUNT; i++) {
         g_panel[i].hwnd = CreateWindowExW(WS_EX_LAYERED | WS_EX_TRANSPARENT | WS_EX_TOPMOST | WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW,
                                           L"LMUOverlayPanel", DEFS[i].key, WS_POPUP, 0, 0, 10, 10, nullptr, nullptr, inst, nullptr);

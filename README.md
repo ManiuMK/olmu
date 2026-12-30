@@ -112,6 +112,12 @@ Potem w menu `Głos i dźwięk -> Żywe AI` wybierz jedną z dróg i kliknij `Te
 - Rozumienie mowy zajmuje ok. 900 MB pamięci RAM i wyłącza się po 5 minutach bez pytań. Karty graficznej nie używa.
 - W słuchawkach rozumie lepiej: z głośników mikrofon łapie dźwięk gry.
 
+## Profile
+
+Profil to cały zestaw overlayów pod własną nazwą: co jest włączone, położenia, rozmiary, szerokości, krycie i kolory, osobno na trening, kwalifikacje i wyścig.
+Przycisk z nazwą profilu jest na stronach `Overlaye` i `Układ ekranu`. Zmiany zapisują się same w aktywnym profilu.
+Każdy profil to plik w folderze `profile` obok programu, więc można go skopiować na inny komputer.
+
 ## Układy
 
 Trening, kwalifikacje i wyścig mają **osobne układy** (widoczność, miejsce i rozmiar paneli); overlay przełącza je sam przy zmianie sesji.
