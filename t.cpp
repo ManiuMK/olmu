@@ -3,7 +3,7 @@
 #include <vector>
 int main() {
     printf("strona kodowa systemu %u\n", GetACP());
-    for (const char* f : {"stara.ttf", "nowa.ttf"}) {
+    for (const char* f : {"barlow.ttf", "stara.ttf", "nowa.ttf", "v1_stara_nazwy.ttf", "v2_nazwy.ttf", "v3_maxp.ttf", "v4_head.ttf", "v5_wszystko.ttf", "v6_barlow.ttf"}) {
         FILE* o = fopen(f, "rb"); std::vector<char> b(1 << 20); DWORD n = (DWORD)fread(b.data(), 1, b.size(), o), c = 0; fclose(o);
         HANDLE h = AddFontMemResourceEx(b.data(), n, nullptr, &c); printf("%s: wczytana=%d czcionek=%lu\n", f, h != nullptr, c);
         HDC dc = CreateCompatibleDC(nullptr);
