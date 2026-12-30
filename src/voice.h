@@ -1,6 +1,7 @@
 // Glos inzyniera (nagrania z exe, zapasowo synteza Windows) i sygnal LIFT. Osobny watek, zeby nigdy nie wstrzymac rysowania.
 // Dzwiek jest otwierany tylko na czas mowienia; w ciszy watek spi.
 #pragma once
+#include <vector>
 #include <windows.h>
 #include <initguid.h>
 #include <sapi.h>
@@ -17,11 +18,13 @@ public:
     volatile int tone = 1;              // ton nagran w poltonach
     wchar_t logPath[MAX_PATH] = {};     // niepuste = zapisuj komunikaty (diagnostyka)
 
-    void say(const wchar_t* text, bool urgent, HWND notify, UINT msg) {
+    bool say(const wchar_t* text, bool urgent, HWND notify, UINT msg, int16_t* pcm = nullptr, int samples = 0) {
         AcquireSRWLockExclusive(&lock_);
         Item& it = q_[(head_ + count_) % N];
-        if (count_ < N) { count_++; wcsncpy(it.text, text, 359); it.text[359] = 0; it.urgent = urgent; }
+        const bool room = count_ < N;
+        if (room) { count_++; wcsncpy(it.text, text, 359); it.text[359] = 0; it.urgent = urgent; it.pcm = pcm; it.samples = samples; }
         ReleaseSRWLockExclusive(&lock_);
+        if (!room) { if (pcm) HeapFree(GetProcessHeap(), 0, pcm); return false; }
         notify_ = notify; msg_ = msg;
         if (!pack_.count()) {
             const HRSRC r = FindResourceW(nullptr, MAKEINTRESOURCEW(20), RT_RCDATA);  // Windows wczytuje z exe tylko uzywane fragmenty
@@ -32,18 +35,12 @@ public:
             thread_ = CreateThread(nullptr, 256 * 1024, run, this, STACK_SIZE_PARAM_IS_A_RESERVATION, nullptr);
         }
         SetEvent(wake_);
-    }
-
-    // Gotowy dzwiek (zywe AI). Przejmuje pamiec; false = poprzedni jeszcze gra i ten przepada.
-    bool sayPcm(int16_t* pcm, int samples, const wchar_t* text, HWND notify, UINT msg) {
-        AcquireSRWLockExclusive(&lock_);
-        const bool ok = !nextPcm_ && !livePcm_;
-        if (ok) { nextPcm_ = pcm; nextSamples_ = samples; }
-        ReleaseSRWLockExclusive(&lock_);
-        if (!ok) { HeapFree(GetProcessHeap(), 0, pcm); return false; }
-        say(text, false, notify, msg);
         return true;
     }
+
+    // Gotowy dzwiek (zywe AI). Przejmuje pamiec; false = kolejka pelna i ten przepada.
+    bool sayPcm(int16_t* pcm, int samples, const wchar_t* text, HWND notify, UINT msg) { return say(text, false, notify, msg, pcm, samples); }
+    void cut() { cut_ = true; if (wake_) SetEvent(wake_); }  // przerwij rozmowe
 
     void note(const wchar_t* t) { log(t); }
 
@@ -79,8 +76,9 @@ private:
         PlaySoundW((LPCWSTR)wav, nullptr, SND_MEMORY | SND_ASYNC | SND_NODEFAULT);
     }
     static constexpr int N = 12, RATE = 44100;
-    int16_t *nextPcm_ = nullptr, *livePcm_ = nullptr; int nextSamples_ = 0;
-    struct Item { wchar_t text[360]; bool urgent; } q_[N];
+    std::vector<int16_t*> live_;       // odtwarzane kawalki zywego AI
+    volatile bool cut_ = false;
+    struct Item { wchar_t text[360]; bool urgent; int16_t* pcm; int samples; } q_[N];
     int head_ = 0, count_ = 0;
     SRWLOCK lock_ = SRWLOCK_INIT;
     ULONGLONG beepAt_ = 0;
@@ -183,6 +181,7 @@ private:
         SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST);  // glos nie moze sie zacinac, a pracy jest malo
         for (;; WaitForSingleObject(wake_, out_ ? 200 : INFINITE)) {
             Item it;
+            if (cut_) { cut_ = false; mix_.cut(); }
             for (;;) {
                 AcquireSRWLockExclusive(&lock_);
                 const bool any = count_ > 0;
@@ -190,10 +189,8 @@ private:
                 ReleaseSRWLockExclusive(&lock_);
                 if (!any) break;
                 log(it.text);
-                Clip c = useWindows ? Clip{} : pack_.find(it.text);
-                AcquireSRWLockExclusive(&lock_);
-                if (nextPcm_ && !c.data) { c = {(const uint8_t*)nextPcm_, (uint32_t)nextSamples_, true}; livePcm_ = nextPcm_; nextPcm_ = nullptr; }
-                ReleaseSRWLockExclusive(&lock_);
+                if (it.pcm) { live_.push_back(it.pcm); mix_.play({(const uint8_t*)it.pcm, (uint32_t)it.samples, true}, false); continue; }
+                const Clip c = useWindows ? Clip{} : pack_.find(it.text);
                 if (c.data) mix_.play(c, it.urgent);
                 // Brak nagrania albo wybrany glos Windows, ktorego nie ma: probujemy drugiego sposobu.
                 else { speakWindows(it); if (sapi_ == SAPI_NONE) mix_.play(pack_.find(it.text), it.urgent); }
@@ -201,10 +198,10 @@ private:
             mix_.radio = radio; mix_.tone = tone; mix_.volume = volume; mix_.hold = hold;
             if (mix_.active()) startAudio();
             if (out_ && !feed()) stopAudio();
-            if (!out_ && livePcm_) {  // zagrane do konca: oddajemy pamiec
+            if (!out_ && !live_.empty()) {  // zagrane do konca: oddajemy pamiec
                 mix_ = Mixer();
-                HeapFree(GetProcessHeap(), 0, livePcm_);
-                AcquireSRWLockExclusive(&lock_); livePcm_ = nullptr; ReleaseSRWLockExclusive(&lock_);
+                for (int16_t* p : live_) HeapFree(GetProcessHeap(), 0, p);
+                live_.clear();
             }
             if (!out_ && mix_.active()) mix_ = Mixer();  // brak karty dzwiekowej: nie zbieramy zaleglosci na pozniej
         }

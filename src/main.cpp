@@ -186,7 +186,7 @@ constexpr int LAYOUTS = 3;
 constexpr struct { const wchar_t *key, *label, *title; } LAYOUT_DEF[LAYOUTS] = {
     {L"practice", L"Trening", L"TRENING"}, {L"qualify", L"Kwalifikacje", L"KWALIFIKACJE"}, {L"race", L"Wyścig", L"WYŚCIG"}};
 constexpr int SCALES[] = {75, 100, 125, 150, 200}, LAYOUT = 2;
-enum { ID_EDIT = 1, ID_EXIT, ID_RESET, ID_FOCUS, ID_AUTO, ID_COPY, ID_VOICE, ID_SPOTTER, ID_BEEP, ID_TEST, ID_RADIO, ID_WINVOICE, ID_PANEL = 100, ID_SCALE = 200, ID_LAYOUT = 300, ID_TONE = 400, ID_HUMOR = 500, ID_AIMODE = 520, ID_MODEL = 540, ID_KEY = 560, ID_AITEST, ID_TALK = 580, ID_LEARN, ID_UNLEARN, ID_EARS, ID_AIERR, ID_GETVOICE, ID_LOGIN, ID_UPDATE = 600, ID_AUTOUPDATE };
+enum { ID_EDIT = 1, ID_EXIT, ID_RESET, ID_FOCUS, ID_AUTO, ID_COPY, ID_VOICE, ID_SPOTTER, ID_BEEP, ID_TEST, ID_RADIO, ID_WINVOICE, ID_PANEL = 100, ID_SCALE = 200, ID_LAYOUT = 300, ID_TONE = 400, ID_HUMOR = 500, ID_AIMODE = 520, ID_MODEL = 540, ID_KEY = 560, ID_AITEST, ID_TALK = 580, ID_LEARN, ID_UNLEARN, ID_EARS, ID_AIERR, ID_GETVOICE, ID_LOGIN, ID_UPDATE = 600, ID_AUTOUPDATE, ID_LAUNCHER = 620, ID_GAME, ID_AUTOSTART, ID_FOLDER, ID_SEND, ID_ACCENT = 630, ID_ASK = 640, ID_NAV = 700, ID_SLIDE = 720 };
 constexpr const wchar_t* HUMOR[] = {L"Poważny", L"Czasem zażartuje", L"Komik"};
 enum { AI_OFF, AI_KEY, AI_3LAPS, AI_LAP, AI_MODES };
 constexpr const wchar_t* AI_MODE[AI_MODES] = {L"Wyłączone", L"Tylko gdy pytam (rozmowa, Ctrl+Shift+F10)", L"Gdy pytam, co 3 okrążenia i na mecie", L"Gdy pytam, co okrążenie i na mecie"};
@@ -217,7 +217,9 @@ static std::string g_aiRecent[6];
 static Speech* g_aiReady = nullptr;     // komentarz czekajacy na spokojna chwile
 static ULONGLONG g_aiReadyAt = 0, g_aiPause = 0;
 static bool g_aiAsked = false, g_aiTest = false, g_aiLimitShown = false;  // czy prosil o to kierowca (wtedy zawsze odpowiadamy)
-enum TalkState { TALK_IDLE, TALK_RECORD, TALK_HEAR, TALK_THINK };
+static std::vector<Speech*> g_aiParts;  // dalszy ciag czytanej odpowiedzi
+static int g_serial = 0; static bool g_keepError = false;
+enum TalkState { TALK_WAIT = -1, TALK_IDLE, TALK_RECORD, TALK_HEAR, TALK_THINK };
 static Mic g_mic;
 static TalkButton g_btn;
 static TalkState g_talk = TALK_IDLE;
@@ -225,7 +227,7 @@ static bool g_talkHands = false, g_talkHotkey = false, g_talkWaitSaid = false;
 static std::vector<int16_t> g_talkPcm;
 static std::string g_talkAsk;
 static chat::Turn g_turns[4];
-static int g_turnN = 0, g_turnSession = -1;
+static int g_turnN = 0;
 static ULONGLONG g_userUntil = 0;  // do kiedy komunikaty dotycza ostatniego klikniecia w menu
 static ULONGLONG g_talkAt = 0, g_turnAt = 0, g_learnUntil = 0;
 
@@ -486,6 +488,7 @@ static bool g_loginDone = false;  // sprawdzamy zaraz po probie logowania: nie p
 
 void askAi(const char* event, const Data& d) {
     if (g_ai.busy() || g_aiReady) return;
+    g_keepError = false;
     const char* cls = "";
     for (int i = 0; i < d.count; i++) if (d.veh[i].mIsPlayer) cls = d.veh[i].mVehicleClass;
     char safe[33] = {}; memcpy(safe, cls, 32);
@@ -507,10 +510,18 @@ void askAi(const char* event, const Data& d) {
 void dropAi() {
     if (g_aiReady) { if (g_aiReady->pcm) HeapFree(GetProcessHeap(), 0, g_aiReady->pcm); delete g_aiReady; g_aiReady = nullptr; }
 }
+void dropParts() {
+    for (Speech* p : g_aiParts) { if (p->pcm) HeapFree(GetProcessHeap(), 0, p->pcm); delete p; }
+    g_aiParts.clear();
+}
+// Nowe pytanie przerywa poprzednia odpowiedz.
+void hushAi() { g_serial++; dropAi(); dropParts(); g_ai.hush(); g_voice.cut(); }
 void spareJoke() {  // AI milczy, a kierowca pytal: ratuje nas nagrany zart
     if (const wchar_t* t = g_joker.draw(J_IDLE, GetTickCount64() / 1000.0)) g_voice.say(t, false, g_main, WM_VOICE);
 }
 bool talkResult(WPARAM result, Speech* s);
+void planState(int s);   // 1 zalogowany, 0 nie, -1 nie wiadomo
+bool quietCheck();       // true = to bylo ciche sprawdzenie, bez okienek
 std::wstring aiErrorText(const wchar_t* hint) {
     wchar_t w[330] = {};
     MultiByteToWideChar(CP_UTF8, 0, g_aiError.c_str(), -1, w, 329);
@@ -555,10 +566,15 @@ void showCheck(WPARAM r) {
     popup(L"Sprawdzenie AI", t.c_str());
 }
 void onAi(WPARAM result, Speech* s) {
-    if (s && s->check) { delete s; if (result == LiveAi::OK) { g_aiPause = 0; if (g_aiMode == AI_OFF) { g_aiMode = AI_KEY; g_aiOffByUser = false; } saveSettings(); } showCheck(result); return; }
+    if (s && s->part) { g_aiParts.push_back(s); if (s->serial != g_serial) dropParts(); return; }
+    if (s && s->check) {
+        delete s;
+        planState(result == LiveAi::OK ? 1 : result == LiveAi::BAD_KEY ? 0 : -1);
+        if (quietCheck()) return;
+        if (result == LiveAi::OK) { g_aiPause = 0; if (g_aiMode == AI_OFF) { g_aiMode = AI_KEY; g_aiOffByUser = false; } saveSettings(); } showCheck(result); return; }
     if (talkResult(result, s)) return;
     dropAi();
-    g_aiError = result == LiveAi::OK || result == LiveAi::SILENT ? "" : g_ai.lastError;
+    if (!g_keepError) g_aiError = result == LiveAi::OK || result == LiveAi::SILENT ? "" : g_ai.lastError;
     const bool asked = g_aiAsked; g_aiAsked = false;
     if (result == LiveAi::OK) { g_aiReady = s; g_aiReadyAt = GetTickCount64(); return; }
     delete s;
@@ -584,11 +600,19 @@ void onAi(WPARAM result, Speech* s) {
 }
 // Komentarz czeka, az nikogo nie bedzie przy boku i nie trzeba liftowac; po 15 s jest juz nieaktualny.
 void playAi(bool calm) {
-    if (!g_aiReady) return;
-    if (GetTickCount64() - g_aiReadyAt > 15000) { dropAi(); return; }
+    wchar_t w[1000] = {};
+    if (!g_aiReady) {
+        if (g_aiParts.empty() || !calm) return;
+        for (Speech* p : g_aiParts) {
+            const int n = MultiByteToWideChar(CP_UTF8, 0, p->text.c_str(), -1, w, 999); w[n] = 0;
+            g_voice.sayPcm(p->pcm, p->samples, w, g_main, WM_VOICE); p->pcm = nullptr;
+        }
+        dropParts();
+        return;
+    }
+    if (GetTickCount64() - g_aiReadyAt > 15000) { hushAi(); return; }
     if (!calm) return;
-    wchar_t w[360] = {};
-    MultiByteToWideChar(CP_UTF8, 0, g_aiReady->text.c_str(), -1, w, 359);
+    MultiByteToWideChar(CP_UTF8, 0, g_aiReady->text.c_str(), -1, w, 999);
     for (int i = 5; i > 0; i--) g_aiRecent[i] = g_aiRecent[i - 1];
     g_aiRecent[0] = g_aiReady->text; g_aiSaid++;
     g_voice.sayPcm(g_aiReady->pcm, g_aiReady->samples, w, g_main, WM_VOICE);
@@ -686,6 +710,7 @@ void talkStart(bool hands, bool hotkey) {
     }
     if (!g_mic.start()) { balloon(L"Rozmowa: brak mikrofonu", L"Podłącz mikrofon i sprawdź Ustawienia Windows > Prywatność > Mikrofon > Aplikacje klasyczne."); return; }
     g_talk = TALK_RECORD; g_talkHands = hands; g_talkHotkey = hotkey; g_talkAt = GetTickCount64(); g_talkWaitSaid = false;
+    hushAi();
     g_voice.hold = true;
     if (!hotkey) g_voice.blip(true);
     g_ai.warmUp();
@@ -693,8 +718,8 @@ void talkStart(bool hands, bool hotkey) {
 }
 void talkAnswerLocally() {  // bez AI: odpowiedz prosto z danych
     const Data& d = talkData();
-    AiJob job;
-    job.say = chat::local(g_talkAsk, d.v, d.t, d.info, talkExtra(d));
+    AiJob job; job.serial = g_serial;
+    if (g_live || g_edit) job.say = chat::local(g_talkAsk, d.v, d.t, d.info, talkExtra(d));
     if (job.say.empty()) { sayClip(L"Tego nie wiem."); g_talk = TALK_IDLE; return; }
     g_talkWaitSaid = true;  // to trwa chwile, bez zapowiedzi
     if (g_ai.ask(job)) g_talk = TALK_THINK; else g_talk = TALK_IDLE;
@@ -704,22 +729,36 @@ void talkThink() {
     const Data& d = talkData();
     const auto& m = MODELS[g_aiModel];
     const ULONGLONG now = GetTickCount64();
-    if (now - g_turnAt > 600000 || d.info.mSession != g_turnSession) g_turnN = 0;  // stara rozmowa albo inna sesja
-    g_turnSession = d.info.mSession;
+    if (now - g_turnAt > 600000) g_turnN = 0;  // stara rozmowa
     // Rozmowa dziala, gdy tylko jest z kim rozmawiac; przerwa po bledzie dotyczy jedynie komentarzy "sam z siebie".
     const bool ready = g_ai.hasKey(m.who);
     if (ready && g_aiMode == AI_OFF && !g_aiOffByUser) { g_aiMode = AI_KEY; saveSettings(); }
     if (g_aiMode == AI_OFF || !ready) { talkAnswerLocally(); return; }
     char cls[33] = {};
     for (int i = 0; i < d.count; i++) if (d.veh[i].mIsPlayer) memcpy(cls, d.veh[i].mVehicleClass, 32);
-    const std::string f = chat::facts(d.v, d.t, d.info, cls, talkExtra(d));
-    AiJob job;
+    static const char* const DAY[] = {"niedziela", "poniedziałek", "wtorek", "środa", "czwartek", "piątek", "sobota"};
+    SYSTEMTIME t; GetLocalTime(&t);
+    std::string f; banter::add(f, "Teraz jest %s, %d.%02d.%d, godzina %d:%02d.\n", DAY[t.wDayOfWeek % 7], t.wDay, t.wMonth, t.wYear, t.wHour, t.wMinute);
+    if (g_live || g_edit) {
+        if (!g_live) f += "Uwaga: to dane przykładowe. Kierowca ustawia panele i nie jest na torze.\n";
+        f += chat::facts(d.v, d.t, d.info, cls, talkExtra(d));
+    } else f += "Kierowca nie jest teraz na torze, więc nie ma danych z auta ani z wyścigu.\n";
+    g_keepError = false;
+    AiJob job; job.wholeSystem = true; job.serial = ++g_serial;
     job.provider = m.who;
-    if (m.who == CLAUDE_PLAN) { job.body = chat::plan(g_turns, g_turnN, f, g_talkAsk); job.wholeSystem = true; job.model = m.id; job.model2 = m.alt; }
+    if (m.who == CLAUDE_PLAN) { job.body = chat::plan(g_turns, g_turnN, f, g_talkAsk); job.model = m.id; job.model2 = m.alt; }
     else if (m.who == GROQ) { job.body = chat::groq(m.id, g_turns, g_turnN, f, g_talkAsk); job.alt = chat::groq(m.alt, g_turns, g_turnN, f, g_talkAsk); }
     else { job.body = chat::claude(m.id, g_turns, g_turnN, f, g_talkAsk); job.fallbackHeader = banter::hasFallback(m.id); }
     g_talkAt = now;
     if (g_ai.ask(job)) g_talk = TALK_THINK; else talkAnswerLocally();
+}
+// Pytanie napisane w launcherze.
+void talkAsk(const std::string& text) {
+    if (text.size() < 2 || g_talk != TALK_IDLE) return;
+    hushAi();
+    g_aiError.clear(); g_talkAsk = text; g_talkWaitSaid = true; g_talkAt = GetTickCount64();
+    g_talk = TALK_WAIT;  // ruszy, gdy tylko AI skonczy to, co robi
+    setPeriod(33);
 }
 // true = wynik nalezal do rozmowy
 bool talkResult(WPARAM result, Speech* s) {
@@ -745,8 +784,14 @@ bool talkResult(WPARAM result, Speech* s) {
         return false;  // dalej jak zwykly komentarz: czeka na spokojna chwile i gra
     }
     g_talk = TALK_IDLE;
+    if (result == LiveAi::NO_VOICE && !s->text.empty()) {  // nie ma czym przeczytac, ale odpowiedz widac w launcherze
+        if (g_turnN == 4) { for (int i = 0; i < 3; i++) g_turns[i] = g_turns[i + 1]; g_turnN = 3; }
+        g_turns[g_turnN++] = {g_talkAsk, s->text}; g_turnAt = GetTickCount64();
+        delete s;
+        return true;
+    }
     if (result != LiveAi::NO_VOICE) {
-        g_aiError = g_ai.lastError;
+        g_aiError = g_ai.lastError; g_keepError = true;  // odpowiedz z danych go nie kasuje
         sayClip(L"Sztuczna inteligencja nie odpowiada. Mówię prosto z danych.");
         talkAnswerLocally();
     }
@@ -769,6 +814,7 @@ void talkTick() {
         g_talkAt = now;
         if (g_talk == TALK_IDLE) sayClip(L"Nie słyszę cię, powtórz.");
     }
+    if (g_talk == TALK_WAIT && !g_ai.busy()) talkThink();
     if (g_talk == TALK_HEAR && !g_talkPcm.empty()) { AiJob j; j.mic = g_talkPcm; if (g_ai.ask(j)) g_talkPcm.clear(); }
     if ((g_talk == TALK_THINK || g_talk == TALK_HEAR) && !g_talkWaitSaid && now - g_talkAt > 2500) { g_talkWaitSaid = true; if (!talkUsesAi()) sayClip(L"Chwila, sprawdzam."); }  // AI odpowiada bez zapowiedzi
 }
@@ -953,7 +999,9 @@ void tick() {
     setPeriod(g_live || g_talk != TALK_IDLE || g_btn.learning ? 33 : g_edit ? 250 : 1000);
 }
 
+void stepAside(bool on);
 void setEdit(bool on) {
+    if (on != g_edit) stepAside(on);
     g_edit = on;
     for (auto& p : g_panel) {
         const LONG_PTR ex = GetWindowLongPtrW(p.hwnd, GWL_EXSTYLE);
@@ -996,8 +1044,15 @@ void balloon(const wchar_t* title, const wchar_t* text) {
     Shell_NotifyIconW(NIM_MODIFY, &n);
 }
 
+#include "launcher.h"
+void stepAside(bool on) { g_launcher.stepAside(on); }
+void planState(int s) { g_launcher.plan = s; g_launcher.redraw(); }
+bool quietCheck() { const bool q = g_launcher.quiet; g_launcher.quiet = false; return q; }
+
 void showMenu() {
     HMENU m = CreatePopupMenu(), sc = CreatePopupMenu(), la = CreatePopupMenu(), vo = CreatePopupMenu();
+    AppendMenuW(m, 0, ID_LAUNCHER, L"Otwórz launcher");
+    SetMenuDefaultItem(m, ID_LAUNCHER, FALSE);
     AppendMenuW(m, g_edit ? MF_CHECKED : 0, ID_EDIT, L"Tryb ustawiania\tCtrl+Shift+F9");
     AppendMenuW(m, MF_SEPARATOR, 0, nullptr);
     for (int i = 0; i < P_MENU; i++) AppendMenuW(m, place(i).enabled ? MF_CHECKED : 0, ID_PANEL + i, DEFS[i].label);
@@ -1081,7 +1136,19 @@ void command(int id) {
     g_userUntil = GetTickCount64() + 90000;
     if (id == ID_EDIT) { setEdit(!g_edit); return; }
     if (id == ID_EXIT) { DestroyWindow(g_main); return; }
-    if (id == ID_FOCUS) g_hideUnfocused = !g_hideUnfocused;
+    if (id == ID_LAUNCHER) { g_launcher.open(); return; }
+    if (id == ID_GAME) { ShellExecuteW(nullptr, L"open", L"steam://rungameid/2399420", nullptr, nullptr, SW_SHOWNORMAL); return; }
+    if (id == ID_FOLDER) { ShellExecuteW(nullptr, L"open", g_dir, nullptr, nullptr, SW_SHOWNORMAL); return; }
+    if (id == ID_AUTOSTART) { Launcher::setAutostart(!Launcher::autostart()); g_launcher.redraw(); return; }
+    if (id >= ID_NAV && id < ID_NAV + Launcher::PAGES) { g_launcher.open(id - ID_NAV); return; }
+    if (id == ID_SEND) { talkAsk(g_launcher.typed()); g_launcher.redraw(); return; }
+    if (id >= ID_ASK && id < ID_ASK + Launcher::CHIPS) {
+        char u[300]; WideCharToMultiByte(CP_UTF8, 0, Launcher::CHIP[id - ID_ASK], -1, u, 300, nullptr, nullptr);
+        talkAsk(u); g_launcher.redraw(); return;
+    }
+    g_launcher.redraw();
+    if (id >= ID_ACCENT && id < ID_ACCENT + Launcher::ACCENTS) { g_accent = Launcher::ACCENT[id - ID_ACCENT]; for (auto& p : g_panel) p.stale = true; }
+    else if (id == ID_FOCUS) g_hideUnfocused = !g_hideUnfocused;
     else if (id == ID_AUTO) g_autoLayout = !g_autoLayout;
     else if (id == ID_COPY) { for (int k = 0; k < LAYOUTS; k++) if (k != g_layout) memcpy(g_place[k], g_place[g_layout], sizeof g_place[k]); }
     else if (id >= ID_LAYOUT && id < ID_LAYOUT + LAYOUTS) setLayout(id - ID_LAYOUT);
@@ -1101,7 +1168,7 @@ void command(int id) {
         if (g_aiMode != AI_OFF && !g_ai.voiceInstalled()) { onAi(LiveAi::NO_VOICE, nullptr); }
     }
     else if (id >= ID_MODEL && id < ID_MODEL + (int)ARRAYSIZE(MODELS)) {
-        g_aiModel = id - ID_MODEL; g_aiPause = 0; g_ai.retryAll(); g_aiOffByUser = false;
+        g_aiModel = id - ID_MODEL; g_aiPause = 0; g_ai.retryAll(); g_aiOffByUser = false; g_aiError.clear();
         if (g_aiMode == AI_OFF && g_ai.hasKey(MODELS[g_aiModel].who)) g_aiMode = AI_KEY;  // wybrany i gotowy = wlaczony
         else if (g_aiMode == AI_OFF && MODELS[g_aiModel].who != CLAUDE_PLAN) keyDialog();
         if (g_aiMode != AI_OFF && !g_ai.hasKey(MODELS[g_aiModel].who) && !keyDialog()) g_aiMode = AI_OFF;
@@ -1199,7 +1266,7 @@ LRESULT CALLBACK mainProc(HWND h, UINT m, WPARAM w, LPARAM l) {
         case WM_COMMAND: command(LOWORD(w)); return 0;
         case WM_TRAY:
             if (l == WM_RBUTTONUP) showMenu();
-            else if (l == WM_LBUTTONUP) setEdit(!g_edit);
+            else if (l == WM_LBUTTONUP) g_launcher.open();
             return 0;
         case WM_VOICE:
             if (w == Voice::NO_POLISH_VOICE)
@@ -1211,9 +1278,15 @@ LRESULT CALLBACK mainProc(HWND h, UINT m, WPARAM w, LPARAM l) {
     return DefWindowProcW(h, m, w, l);
 }
 
-int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
+int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR args, int) {
+    const bool tray = wcsstr(args, L"/tray") != nullptr;  // start z Windows: bez okna
     CreateMutexW(nullptr, FALSE, L"LMU_Overlay_Single");
-    if (GetLastError() == ERROR_ALREADY_EXISTS) return 0;
+    if (GetLastError() == ERROR_ALREADY_EXISTS) {  // juz dziala: pokaz jego launcher
+        const HWND w = FindWindowW(L"LMUOverlayMain", nullptr);
+        DWORD pid = 0; GetWindowThreadProcessId(w, &pid);
+        if (w && !tray) { AllowSetForegroundWindow(pid); PostMessageW(w, WM_COMMAND, ID_LAUNCHER, 0); }
+        return 0;
+    }
 
     // Ustepujemy pierwszenstwa grze i prosimy Windows o tryb oszczedny (EcoQoS).
     SetPriorityClass(GetCurrentProcess(), BELOW_NORMAL_PRIORITY_CLASS);
@@ -1255,7 +1328,9 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR, int) {
     g_ai.notify = g_main; g_ai.msg = WM_AI;
     if (g_btn.device) g_btn.listen(g_main);
     g_joker.seed((unsigned)GetTickCount64());
-    if (setup) setEdit(true); else tick();
+    (void)setup;
+    tick();
+    if (!tray) g_launcher.open(0);
 
     MSG msg;
     while (GetMessageW(&msg, nullptr, 0, 0) > 0) { TranslateMessage(&msg); DispatchMessageW(&msg); }

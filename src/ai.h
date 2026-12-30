@@ -8,7 +8,7 @@
 #include <vector>
 #include "chat.h"
 
-struct Speech { std::string text; int16_t* pcm = nullptr; int samples = 0; bool heard = false, check = false; };
+struct Speech { std::string text; int16_t* pcm = nullptr; int samples = 0; bool heard = false, check = false, part = false; int serial = 0; };  // part: dalszy ciag czytanej odpowiedzi
 
 enum Provider { CLAUDE, GROQ, CLAUDE_PLAN, PROVIDERS };  // CLAUDE_PLAN: abonament, przez program Claude Code zalogowany przez uzytkownika
 constexpr struct { const wchar_t *host, *path, *keyFile; const char* env; } SERVICE[PROVIDERS] = {
@@ -16,7 +16,7 @@ constexpr struct { const wchar_t *host, *path, *keyFile; const char* env; } SERV
     {L"api.groq.com", L"/openai/v1/chat/completions", L"groq.key", "GROQ_API_KEY"},
     {L"", L"", L"", ""}};
 // `alt` to zapytanie do drugiego modelu, gdy pierwszy wyczerpal limit albo zostal wycofany; puste = brak.
-struct AiJob { Provider provider = CLAUDE; std::string body, alt; bool fallbackHeader = false; bool wholeSystem = false, check = false; const char *model = "opus", *model2 = "sonnet";  // check: tylko sprawdz Claude Code
+struct AiJob { Provider provider = CLAUDE; std::string body, alt; bool fallbackHeader = false; bool wholeSystem = false, check = false; int serial = 0; const char *model = "opus", *model2 = "sonnet";  // check: tylko sprawdz Claude Code
                std::vector<int16_t> mic;   // zamiast pytania do AI: rozpoznaj mowe
                std::string say; };         // albo tylko przeczytaj ten tekst
 
@@ -32,6 +32,7 @@ public:
     volatile LONG planMs = 0;                 // i ile to trwalo
     std::string lastError;           // ostatni powod niepowodzenia, do pokazania w menu; pisze watek AI przed wyslaniem wyniku
 
+    void hush() { hush_ = true; }  // przestan przygotowywac dalszy ciag odpowiedzi
     void retryAll() { planMissing_ = nullptr; planUsed = nullptr; }  // po recznym wyborze modelu probujemy od nowa
     bool busy() const { return InterlockedCompareExchange(&busy_, 0, 0) != 0; }
     bool voiceInstalled() const { return GetFileAttributesW(path(L"ai\\glos.exe").c_str()) != INVALID_FILE_ATTRIBUTES && GetFileAttributesW(path(L"ai\\glos\\voice.bin").c_str()) != INVALID_FILE_ATTRIBUTES; }
@@ -78,7 +79,7 @@ public:
 
 private:
     mutable volatile LONG busy_ = 0;
-    bool warm_ = false;
+    bool warm_ = false; volatile bool hush_ = false;
     AiJob job_ai_; const char* volatile planMissing_ = nullptr;
     HANDLE thread_ = nullptr, wake_ = nullptr;
 
@@ -178,9 +179,9 @@ private:
             if (planMissing_ && !strcmp(m, planMissing_)) continue;
             const ULONGLONG t0 = GetTickCount64();
             std::string r;
-            const std::wstring args = std::wstring(L"-p --model ") + std::wstring(m, m + strlen(m)) + L" --effort low --tools \"\" --system-prompt-file zasady.txt --strict-mcp-config --no-session-persistence --output-format json";
+            const std::wstring args = std::wstring(L"-p --model ") + std::wstring(m, m + strlen(m)) + L" --effort low" + (job_ai_.wholeSystem ? L" --tools \"WebSearch\" --allowedTools \"WebSearch\"" : L" --tools \"\"") + L" --system-prompt-file zasady.txt --strict-mcp-config --no-session-persistence --output-format json";
             const bool ran = runClaude(exe, args.c_str(), job_ai_.body, 60, r);
-            text = banter::planReply(r.data(), r.size());
+            text = banter::planReply(r.data(), r.size(), job_ai_.wholeSystem ? banter::LONG : banter::SHORT);
             if (!text.empty()) {
                 if (m != job_ai_.model && !planMissing_) planMissing_ = job_ai_.model;
                 planMs = (LONG)(GetTickCount64() - t0); planUsed = m;
@@ -220,7 +221,8 @@ private:
         if (status == 429) return LIMIT;
         if (status == 404 || status == 400) return GONE;  // np. model wycofany
         if (status != 200) return OFFLINE;  // brak sieci, limit albo przeciazenie: sprobujemy przy nastepnej okazji
-        text = who == GROQ ? banter::groqReply(r.data(), r.size()) : banter::reply(r.data(), r.size());
+        const size_t most = job_ai_.wholeSystem ? banter::LONG : banter::SHORT;
+        text = who == GROQ ? banter::groqReply(r.data(), r.size(), most) : banter::reply(r.data(), r.size(), most);
         return text.empty() ? SILENT : OK;
     }
 
@@ -274,9 +276,9 @@ private:
     } voice_, ears_;
     bool startVoice() { return voice_.start(path(L"ai"), L""); }
 
-    bool speak(Speech& s) {
+    bool speak(Speech& s, const std::string& text) {
         if (!startVoice()) return false;
-        const std::string line = s.text + "\n"; DWORD n = 0;
+        const std::string line = text + "\n"; DWORD n = 0;
         std::string name;
         if (!voice_.ask(line.data(), line.size(), name)) return false;
         const size_t slash = name.find_last_of("\\/");
@@ -304,7 +306,7 @@ private:
             if (WaitForSingleObject(wake_, voice_.proc || ears_.proc ? 300000 : INFINITE) == WAIT_TIMEOUT) { voice_.stop(); ears_.stop(); continue; }
             Speech* s = new Speech;
             Result r = OK;
-            lastError.clear();
+            lastError.clear(); hush_ = false;
             if (job_ai_.check) {
                 s->check = true; r = checkPlan();
                 job_ai_ = AiJob(); InterlockedExchange(&busy_, 0); PostMessageW(notify, msg, r, (LPARAM)s);
@@ -322,7 +324,19 @@ private:
                 r = job_ai_.provider == CLAUDE_PLAN ? plan(s->text) : http(job_ai_.body, s->text);
                 if ((r == LIMIT || r == GONE) && !job_ai_.alt.empty()) r = http(job_ai_.alt, s->text);
             }
-            if (r == OK && !(voice && speak(*s))) r = NO_VOICE;
+            const std::vector<std::string> say = job_ai_.wholeSystem ? chat::pieces(s->text) : std::vector<std::string>{s->text};
+            if (r == OK && !(voice && !say.empty() && speak(*s, say[0]))) r = NO_VOICE;
+            const int serial = s->serial = job_ai_.serial;
+            if (r == OK && say.size() > 1) {
+                PostMessageW(notify, msg, r, (LPARAM)s);
+                for (size_t i = 1; i < say.size() && !hush_; i++) {
+                    s = new Speech; s->part = true; s->serial = serial; s->text = say[i];
+                    if (!speak(*s, say[i])) { delete s; break; }
+                    PostMessageW(notify, msg, OK, (LPARAM)s);
+                }
+                job_ai_ = AiJob(); InterlockedExchange(&busy_, 0);
+                continue;
+            }
             job_ai_ = AiJob();
             InterlockedExchange(&busy_, 0);
             PostMessageW(notify, msg, r, (LPARAM)s);

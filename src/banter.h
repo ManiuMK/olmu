@@ -154,7 +154,8 @@ inline std::string spellNumbers(const std::string& s) {
 inline std::string words(const std::string& s) { return spellNumbers(s); }
 
 // Zostawia tylko to, co da sie przeczytac na glos, i pilnuje dlugosci.
-inline std::string speakable(const std::string& s) {
+constexpr size_t SHORT = 320, LONG = 900;  // najdluzszy komentarz i najdluzsza odpowiedz w rozmowie, w bajtach
+inline std::string speakable(const std::string& s, size_t most = SHORT) {
     std::string o;
     for (size_t i = 0; i < s.size();) {
         const unsigned char c = (unsigned char)s[i];
@@ -172,8 +173,8 @@ inline std::string speakable(const std::string& s) {
     for (char c : o) if (c != ' ' || (!t.empty() && t.back() != ' ')) t += c;
     while (!t.empty() && t.back() == ' ') t.pop_back();
     t = spellNumbers(t);
-    if (t.size() > 320) {  // za dlugie: do ostatniego pelnego zdania
-        t.resize(320);
+    if (t.size() > most) {  // za dlugie: do ostatniego pelnego zdania
+        t.resize(most);
         const size_t k = t.find_last_of(".!?");
         if (k == std::string::npos || k < 20) return "";
         t.resize(k + 1);
@@ -182,7 +183,7 @@ inline std::string speakable(const std::string& s) {
 }
 
 // Tekst odpowiedzi; pusty, gdy model odmowil albo odpowiedz jest nieczytelna.
-inline std::string reply(const char* json, size_t len) {
+inline std::string reply(const char* json, size_t len, size_t most = SHORT) {
     const char *e = json + len, *end = nullptr, *p = json;
     while (p < e && *p != '{') p++;
     const char* stop = pitmenu::path(p, e, &end, "stop_reason");
@@ -195,9 +196,9 @@ inline std::string reply(const char* json, size_t len) {
         if (ty && *ty == '"' && tx && *tx == '"' && unquote(ty, qe) == "text") out += unquote(tx, qe) + " ";
         q = qe;
     }
-    return speakable(out);
+    return speakable(out, most);
 }
-inline std::string groqReply(const char* json, size_t len) {
+inline std::string groqReply(const char* json, size_t len, size_t most = SHORT) {
     const char *e = json + len, *end = nullptr, *p = json;
     while (p < e && *p != '{') p++;
     const char* c = pitmenu::path(p, e, &end, "choices");
@@ -211,7 +212,7 @@ inline std::string groqReply(const char* json, size_t len) {
     std::string text = unquote(t, ve);
     const size_t think = text.find("</think>");  // gdyby model jednak wypisal rozumowanie
     if (think != std::string::npos) text.erase(0, think + 8);
-    return speakable(text);
+    return speakable(text, most);
 }
 // Dlaczego Claude Code nie odpowiedzial: jego wlasny komunikat (np. o logowaniu lub limicie), skrocony.
 inline std::string planError(const char* json, size_t len) {
@@ -225,12 +226,12 @@ inline std::string planError(const char* json, size_t len) {
 }
 
 // Odpowiedz programu Claude Code (claude -p --output-format json).
-inline std::string planReply(const char* json, size_t len) {
+inline std::string planReply(const char* json, size_t len, size_t most = SHORT) {
     const char *e = json + len, *end = nullptr, *p = json;
     while (p < e && *p != '{') p++;
     const char* bad = pitmenu::path(p, e, &end, "is_error");
     if (!bad || *bad != 'f') return "";
     const char* t = pitmenu::path(p, e, &end, "result");
-    return t && *t == '"' ? speakable(unquote(t, end)) : "";
+    return t && *t == '"' ? speakable(unquote(t, end), most) : "";
 }
 }  // namespace banter

@@ -1,5 +1,6 @@
 // Rozmowa z inzynierem: pelny obraz sytuacji dla AI, pamiec rozmowy i odpowiedzi awaryjne bez AI. Bez zaleznosci od Windows.
 #pragma once
+#include <vector>
 #include "banter.h"
 
 namespace chat {
@@ -9,11 +10,15 @@ struct Extra { double pitTime, aero, susp, rain[5]; bool forecast; };   // dane 
 struct Turn { std::string ask, answer; };
 
 inline const char* rules() {
-    return "Jesteś inżynierem wyścigowym i rozmawiasz z kierowcą przez radio w trakcie jazdy, w grze Le Mans Ultimate. Mów po polsku, naturalnie, jak człowiek w radiu. "
-           "Odpowiadaj na to, o co pyta, krótko: zwykle jedno lub dwa zdania, najwyżej 35 słów. Kierowca jedzie i nie może czytać, więc podaj najważniejszą rzecz i liczbę, nie listę.\n"
-           "Korzystaj wyłącznie z danych poniżej. Jeśli czegoś w nich nie ma, powiedz wprost, że tego nie widzisz; niczego nie zgaduj. "
-           "Boks, tankowanie i oszczędzanie podawaj dokładnie według sekcji Strategia. Pytanie jest rozpoznane ze słuchu, więc może mieć przekręcone słowa: domyśl się sensu z kontekstu wyścigu, a gdy się nie da, poproś o powtórzenie.\n"
-           "Możesz lekko zażartować, ale najpierw odpowiedz. Tekst czyta syntezator: bez emoji, list i znaków specjalnych, liczby słownie, jednostki pełnymi słowami. "
+    return "Jesteś inżynierem wyścigowym i kumplem kierowcy; rozmawiacie głosem, zwykle w trakcie jazdy w grze Le Mans Ultimate. Mów po polsku, naturalnie, jak człowiek w radiu.\n"
+           "Możesz rozmawiać o wszystkim: o tym wyścigu, technice jazdy i ustawieniach auta, historii i przepisach sportu, nauce, filmach, gotowaniu, życiu. "
+           "Na pytania ogólne odpowiadaj z własnej wiedzy, konkretnie i do końca. Nie odmawiaj dlatego, że coś nie dotyczy wyścigu, i nie zawracaj na siłę do jazdy. Gdy nie masz pewności, powiedz to.\n"
+           "Gdy pytanie dotyczy tego auta, rywali, sesji albo strategii, liczby bierz wyłącznie z danych dołączonych do pytania. Jeśli czegoś w nich nie ma, powiedz, że tego nie widzisz; możesz wtedy dodać ogólną radę. "
+           "Boks, tankowanie i oszczędzanie podawaj dokładnie według sekcji Strategia. Gdy pytanie jest o coś innego, o danych nie wspominaj.\n"
+           "Długość: o wyścigu jedno lub dwa zdania, najwyżej 35 słów, najważniejsza rzecz i liczba. O innych sprawach zwykle dwa do czterech zdań, najwyżej 90 słów. "
+           "Jeśli masz wyszukiwarkę, użyj jej tylko wtedy, gdy trzeba świeżych informacji (wyniki, wiadomości, pogoda), najwyżej raz, i nie czytaj adresów stron.\n"
+           "Pytanie jest rozpoznane ze słuchu, więc może mieć przekręcone słowa: domyśl się sensu, a gdy się nie da, poproś o powtórzenie. Możesz lekko zażartować, ale najpierw odpowiedz. "
+           "Tekst czyta syntezator: bez emoji, list i znaków specjalnych, liczby słownie, jednostki pełnymi słowami. "
            "Nie znasz płci kierowcy, więc unikaj form typu zrobiłeś albo zrobiłaś.";
 }
 
@@ -104,6 +109,19 @@ inline std::string plan(const Turn* h, int n, const std::string& facts, const st
     std::string s;
     if (n) { s = "Wcześniejsza rozmowa:\n"; for (int i = 0; i < n; i++) s += "Kierowca: " + h[i].ask + "\nTy: " + h[i].answer + "\n"; s += "\n"; }
     return s + now(facts, ask);
+}
+
+// Dluga odpowiedz czytamy po kawalku: pierwsze zdanie rusza od razu, reszta powstaje w trakcie.
+inline std::vector<std::string> pieces(const std::string& s) {
+    std::vector<std::string> out;
+    size_t from = 0;
+    for (size_t i = 0; i < s.size(); i++) {
+        const bool end = i + 1 == s.size() || ((s[i] == '.' || s[i] == '!' || s[i] == '?') && s[i + 1] == ' ' && i - from > 40);
+        if (!end) continue;
+        out.push_back(s.substr(from, i + 1 - from));
+        from = i + 2;
+    }
+    return out;
 }
 
 // --- bez AI: rozpoznaje temat po slowach i odpowiada z danych ---

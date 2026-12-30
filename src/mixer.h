@@ -50,6 +50,12 @@ public:
         q_[(head_ + count_++) % N] = c;
         return true;
     }
+    void cut() {  // kierowca wchodzi w slowo: przerywa rozmowe, ale nie komunikaty inzyniera
+        if (calm_.on() && calm_.c.pcm) calm_.live = false;
+        int k = 0;
+        for (int i = 0; i < count_; i++) { const Clip c = q_[(head_ + i) % N]; if (!c.pcm) q_[(head_ + k++) % N] = c; }
+        count_ = k;
+    }
     void warmUp() { gap_ = RATE / 7; }  // chwila ciszy na rozruch karty lub sluchawek; pilne zdania nie czekaja
     bool active() const { return alert_.on() || calm_.on() || count_ > 0 || tail_ > 0; }
 

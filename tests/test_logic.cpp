@@ -351,6 +351,13 @@ int main() {
         say("A kto przede mną?", "dwa przecinek zero sekundy z przodu"); say("Kiedy zjeżdżamy do boksu.", "bez postoju"); say("Czy będzie padać?", "osiemdziesiąt procent"); say("Jaką mam pozycję w klasie?", "Pozycja jeden w klasie, aut jest cztery");
         say("Mam uszkodzony samochód czy wszystko w porządku.", "siedem procent uszkodzeń"); say("Ile zostało do końca?", "Zostało piętnaście minut"); NEAR(chat::local("Opowiedz dowcip", a.v, a.s->tele, a.s->info, x).empty(), 1, 0);
     }
+    {   // dluga odpowiedz w kawalkach: nic nie ginie, pierwszy kawalek to cale zdanie
+        const std::string t = "Tak. W deszczu hamuj wcześniej i skręcaj łagodniej niż zwykle. Szukaj szorstkiego asfaltu poza suchą linią! A tarki omijaj";
+        const auto p = chat::pieces(t); std::string all;
+        for (const auto& x : p) all += (all.empty() ? "" : " ") + x;
+        NEAR(p.size(), 3, 0); NEAR(all == t, 1, 0); NEAR(p[0].back() == '.', 1, 0); NEAR(chat::pieces("").size(), 0, 0); NEAR(chat::pieces("Krótko.").size(), 1, 0);
+        const std::string j = R"({"is_error":false,"result":")" + std::string(500, 'a') + ". b\"}"; NEAR(banter::planReply(j.data(), j.size(), banter::LONG).size() > 480, 1, 0);
+    }
     {   // aktualizacje
         NEAR(release::compare("1.10.0", "1.9.2"), 1, 0); NEAR(release::compare("v1.0.0", "1.0"), 0, 0); NEAR(release::compare("1.0.0", "1.0.1"), -1, 0);
         const std::string sum(64, 'a'), ok = R"({"tag_name":"v1.2.0","body":"opis {}[]","assets":[{"name":"inny.zip","browser_download_url":"https://github.com/ManiuMK/olmu/releases/download/v1.2.0/inny.zip"},{"name":"LMU-Overlay-Setup.exe","digest":"sha256:)" + sum + R"(","uploader":{"login":"x"},"browser_download_url":"https://github.com/ManiuMK/olmu/releases/download/v1.2.0/LMU-Overlay-Setup.exe"}]})";

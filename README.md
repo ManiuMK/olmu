@@ -17,11 +17,13 @@ i gdy sam włączysz „Żywe AI”.
 2. Pobierz i uruchom instalator (nie wymaga praw administratora). Nie jest podpisany, więc Windows może ostrzec:
    *Więcej informacji -> Uruchom mimo to*. Dodatki, czyli głos AI (130 MB) i rozumienie mowy (470 MB), pobierze sam;
    można je też dodać później z menu overlaya.
-3. Za pierwszym razem włącza się **tryb ustawiania** (kolorowe ramki, przykładowe dane):
-   przeciągaj panele myszą, **kółkiem nad panelem** zmieniaj jego rozmiar.
-   Zatwierdź **Ctrl+Shift+F9** lub kliknięciem ikony przy zegarze.
+3. Otworzy się **launcher**. Strona `Start` pokazuje, co jest gotowe, a czego brakuje, i uruchamia grę.
+4. `Ustaw panele na ekranie` (albo **Ctrl+Shift+F9**): przeciągaj panele myszą, **kółkiem nad panelem** zmieniaj jego rozmiar.
+   Ctrl+Shift+F9 zatwierdza.
 
-Prawy przycisk na ikonie przy zegarze (lub na panelu w trybie ustawiania): włączanie paneli, rozmiar, domyślny układ, zakończenie.
+![Launcher](docs/launcher.png)
+
+Zamknięcie launchera nie wyłącza overlaya: czeka na grę przy zegarze. Kliknięcie tam ikony otwiera launcher, prawy przycisk daje to samo jako menu.
 
 **Aktualizacje:** overlay sprawdza je po uruchomieniu i co 12 godzin, nigdy w trakcie jazdy. Pyta o zgodę, pobiera instalator z tego
 repozytorium, sprawdza sumę SHA-256, podmienia się i uruchamia ponownie. Ustawienia, mapy i klucze zostają.
@@ -96,6 +98,8 @@ Potem w menu `Głos i dźwięk -> Żywe AI` wybierz jedną z dróg i kliknij `Te
 
 - **Nagranie głosu nie opuszcza komputera**: mowę rozpoznaje program na miejscu, mikrofon działa tylko, gdy trzymasz przycisk.
   Do wybranego AI trafia sam tekst pytania i dane z gry (bez nazwisk, rywale mają tylko numery aut).
+- **AI odpowiada na wszystko**, nie tylko o wyścig. Pytanie można też napisać w launcherze, na stronie `Rozmowa`.
+  O aucie i sesji mówi tylko z danych gry, a Claude z abonamentu może sam wyszukać w internecie świeże informacje (wtedy odpowiada dłużej).
 - Odpowiada AI wybrane w `Żywe AI`; pamięta 4 ostatnie pytania. Najszybsze są Groq i Haiku; Opus z abonamentu jest mądrzejszy, ale wolniejszy.
 - **Bez AI** (wyłączone, limit, brak internetu) odpowiada z danych na proste pytania: paliwo, opony, boks, pogoda, uszkodzenia, auto z przodu i z tyłu, pozycja, czas.
 - Rozumienie mowy zajmuje ok. 900 MB pamięci RAM i wyłącza się po 5 minutach bez pytań. Karty graficznej nie używa.

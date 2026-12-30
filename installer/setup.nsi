@@ -28,7 +28,7 @@ Var Update
 !define MUI_COMPONENTSPAGE_SMALLDESC
 !define MUI_FINISHPAGE_RUN "$INSTDIR\LMU-Overlay.exe"
 !define MUI_FINISHPAGE_RUN_TEXT "Uruchom LMU Overlay"
-!define MUI_FINISHPAGE_TEXT "Pamiętaj: w grze włącz Settings > Gameplay > Enable Plugins i ustaw obraz na Borderless.$\r$\n$\r$\nMenu overlaya otwierasz prawym przyciskiem na jego ikonie przy zegarze."
+!define MUI_FINISHPAGE_TEXT "Pamiętaj: w grze włącz Settings > Gameplay > Enable Plugins i ustaw obraz na Borderless.$\r$\n$\r$\nWszystkie ustawienia są w launcherze, który zaraz się otworzy. Później otworzy go kliknięcie ikony przy zegarze."
 !insertmacro MUI_PAGE_WELCOME
 !insertmacro MUI_PAGE_COMPONENTS
 !insertmacro MUI_PAGE_DIRECTORY
@@ -79,6 +79,10 @@ Section "LMU Overlay" SecMain
   File "ai\LICENCJE.txt"
   SetOutPath "$INSTDIR"
   WriteUninstaller "$INSTDIR\Odinstaluj.exe"
+  ; Skrot z wersji sprzed launchera otwieralby okno przy kazdym starcie Windows.
+  ${If} ${FileExists} "$SMSTARTUP\LMU Overlay.lnk"
+    CreateShortcut "$SMSTARTUP\LMU Overlay.lnk" "$INSTDIR\LMU-Overlay.exe" "/tray"
+  ${EndIf}
   CreateShortcut "$SMPROGRAMS\LMU Overlay.lnk" "$INSTDIR\LMU-Overlay.exe"
   WriteRegStr HKCU "${KEY}" "DisplayName" "LMU Overlay"
   WriteRegStr HKCU "${KEY}" "DisplayVersion" "${VERSION}"
@@ -95,7 +99,7 @@ Section "Skrót na pulpicie" SecDesk
 SectionEnd
 Section /o "Uruchamiaj z Windows" SecAuto
   ${If} $Update == ""
-    CreateShortcut "$SMSTARTUP\LMU Overlay.lnk" "$INSTDIR\LMU-Overlay.exe"
+    CreateShortcut "$SMSTARTUP\LMU Overlay.lnk" "$INSTDIR\LMU-Overlay.exe" "/tray"
   ${EndIf}
 SectionEnd
 Section "Głos żywego AI (pobierze 130 MB)" SecVoice

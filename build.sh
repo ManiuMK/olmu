@@ -7,7 +7,7 @@ P=${CROSS-x86_64-w64-mingw32-}
 mkdir -p build
 ${P}windres -c 65001 -I src src/app.rc -O coff -o build/app.res
 ${P}g++ -std=c++17 -O2 -s -Wall -Wextra -municode -mwindows -static -fno-exceptions -fno-rtti \
-  -ffunction-sections -Wl,--gc-sections src/main.cpp build/app.res -o build/LMU-Overlay.exe -lgdi32 -lshell32 -lwinhttp -lwinmm -lole32 -lcrypt32 -lhid -lbcrypt
+  -ffunction-sections -Wl,--gc-sections src/main.cpp build/app.res -o build/LMU-Overlay.exe -lgdi32 -lshell32 -lwinhttp -lwinmm -lole32 -lcrypt32 -lhid -lbcrypt -luuid
 echo "Gotowe: build/LMU-Overlay.exe"
 
 # Mowa i sluch dla AI (opcjonalnie): SHERPA = folder z include/ i lib/ z paczki sherpa-onnx-core dla win_amd64 (PyPI),

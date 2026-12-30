@@ -27,7 +27,16 @@ function Zamknij {
 
 Uruchom .\LMU-Overlay-Setup.exe '/S /UPDATE' 90
 if ((Get-ItemProperty $klucz).DisplayVersion -ne $env:WERSJA) { throw 'zla wersja na liscie programow' }
-Start-Sleep 6; $null = Dziala; Zrzut 'ustawianie'
+Start-Sleep 6; $null = Dziala; Zrzut 'launcher'
+Add-Type -Namespace W -Name U -MemberDefinition '[DllImport("user32.dll", CharSet=CharSet.Unicode)] public static extern System.IntPtr FindWindow(string c, string t); [DllImport("user32.dll")] public static extern bool IsWindowVisible(System.IntPtr h); [DllImport("user32.dll")] public static extern bool PostMessage(System.IntPtr h, uint m, System.IntPtr w, System.IntPtr l);'
+function Launcher { $h = [W.U]::FindWindow('LMUOverlayLauncher', $null); $h -ne [IntPtr]::Zero -and [W.U]::IsWindowVisible($h) }
+if (-not (Launcher)) { throw 'launcher sie nie otworzyl' }
+$glowne = [W.U]::FindWindow('LMUOverlayMain', $null)
+foreach ($i in 0..5) { $null = [W.U]::PostMessage($glowne, 0x111, [IntPtr](700 + $i), [IntPtr]::Zero); Start-Sleep -Milliseconds 700; $null = Dziala; Zrzut "strona$i" }
+$null = [W.U]::PostMessage([W.U]::FindWindow('LMUOverlayLauncher', $null), 0x10, [IntPtr]::Zero, [IntPtr]::Zero); Start-Sleep 1; $null = Dziala
+if (Launcher) { throw 'launcher sie nie zamknal' }
+Start-Process $exe; Start-Sleep 2
+if (-not (Launcher)) { throw 'drugie uruchomienie nie pokazalo launchera' }
 # Aktualizacja przy wlaczonym overlayu: instalator ma go zamknac, podmienic i uruchomic ponownie.
 $stary = (Dziala).Id
 Uruchom .\LMU-Overlay-Setup.exe '/S /UPDATE' 90; Start-Sleep 5
@@ -37,7 +46,8 @@ if (-not (Test-Path "$dir\LMU-Overlay.ini")) { throw 'nie zapisal ustawien' }
 
 # Udawana gra: 40 aut na zywo.
 Set-Content "$dir\LMU-Overlay.ini" "[overlay]`r`nlayout=2`r`nhide_when_unfocused=0`r`nauto_update=0`r`n[voice]`r`nlog=1"
-Start-Process $exe; Start-Sleep 3
+Start-Process $exe '/tray'; Start-Sleep 3
+if (Launcher) { throw 'launcher otworzyl sie mimo /tray' }
 $gra = Start-Process '.\Le Mans Ultimate.exe' '24 1' -PassThru
 Start-Sleep 5; $a = (Dziala).TotalProcessorTime.TotalSeconds; Start-Sleep 12; $p = Dziala
 Write-Host ("CPU overlaya: {0:n1}% jednego rdzenia, pamiec {1:n0} MB" -f (($p.TotalProcessorTime.TotalSeconds - $a) / 12 * 100), ($p.WorkingSet64 / 1MB))
