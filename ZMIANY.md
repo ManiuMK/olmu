@@ -1,5 +1,11 @@
 # Zmiany
 
+## 2.7.5
+
+- Ikona silnika robi się czerwona także wtedy, gdy silnik zgaśnie albo straci moc, a nie tylko przy przegrzaniu. W overlayu `Uszkodzenia` widać pod nią powód.
+- Przejrzane wszystkie napisy w overlayach i launcherze: nic się nie ucina ani nie nachodzi, także przy długich nazwiskach i czasach.
+- Pełne słowa zamiast części skrótów, na przykład `KWALIFIKACJE` i `Zawieszenie`.
+
 ## 2.7.4
 
 - `Sprawdź aktualizacje` odpowiada zawsze, także w trakcie jazdy (wcześniej overlay milczał, dopóki nie zjechało się z toru).

@@ -32,6 +32,9 @@ struct Op {
     wchar_t text[28];
 };
 
+#ifdef AUDYT
+void audytUciety(const wchar_t* t);
+#endif
 struct Scene {
     static constexpr int MAX = 560;
     float w, h;  // rzeczywisty rozmiar tresci; reszta okna jest pusta
@@ -64,7 +67,11 @@ struct Scene {
         Op& o = next(Op::TEXT_, x, y, ww, hh, c);
         o.font = (BYTE)f; o.align = al;
         va_list ap; va_start(ap, fmt);
-        _vsnwprintf(o.text, 27, fmt, ap);
+        const int got = _vsnwprintf(o.text, 27, fmt, ap);
+#ifdef AUDYT
+        if (got < 0 || got > 27) audytUciety(o.text);
+#endif
+        (void)got;
         va_end(ap);
     }
     static constexpr float HEAD = 32;  // tu zaczyna sie tresc pod nazwa panelu
@@ -137,6 +144,13 @@ inline void spacedText(HDC dc, const wchar_t* t, const RECT& r, UINT how, int ga
     ExtTextOutW(dc, x, y, 0, nullptr, t, n, nullptr);
 }
 
+#ifdef AUDYT
+void audytNapis(const wchar_t* t, int left, int top, int right, int bottom, int over);  // tests/audyt.cpp: gdzie napis naprawde lezy i o ile sie nie miesci
+void audytUciety(const wchar_t* t);
+void audytOdNowa();
+inline bool g_onlyAsk = false, g_inLauncher = false;  // podglady w launcherze maja wlasne wspolrzedne, wiec ich nie liczymy
+#endif
+
 class Canvas {
 public:
     ~Canvas() { release(true); }
@@ -189,6 +203,10 @@ public:
             const int gap = (int)(FONTS[o.font].spacing * k_ + 0.5);
             SetTextCharacterExtra(dc_, gap);
             SetTextColor(dc_, o.c);
+#ifdef AUDYT
+            if (!g_inLauncher) { const int room = r.right - r.left, full = spacedWidth(dc_, o.text, (int)wcslen(o.text), gap), w = o.align & A_CUT ? std::min(full, room) : full, x = o.align & A_RIGHT ? r.right - w : o.align & A_CENTER ? r.left + (room - w) / 2 : r.left, m = (r.top + r.bottom) / 2, hh = (int)(FONTS[o.font].size * k_ * .36);
+              audytNapis(o.text, x, m - hh, x + w, m + hh, w - room); }
+#endif
             if (gap) { spacedText(dc_, o.text, r, DT_VCENTER | o.align, gap); continue; }
             DrawTextW(dc_, o.text, -1, &r, DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX | (o.align & A_CUT ? 0 : DT_NOCLIP) | o.align);
         }

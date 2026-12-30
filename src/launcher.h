@@ -344,6 +344,14 @@ private:
     float text(float x, float y, float w, float h, F f, COLORREF c, const wchar_t* t, UINT how = DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS) {
         RECT r{X(x), X(y), X(x + w), X(y + h)};
         SelectObject(dc_, font_[f]); SetTextCharacterExtra(dc_, gap_[f]); SetTextColor(dc_, c);
+#ifdef AUDYT
+        if (!(how & DT_CALCRECT) && *t) {
+            const int room = r.right - r.left; TEXTMETRICW tm; GetTextMetricsW(dc_, &tm);
+            if (how & DT_WORDBREAK) { RECT q{0, 0, room, 10}; DrawTextW(dc_, t, -1, &q, DT_WORDBREAK | DT_CALCRECT | DT_NOPREFIX); if (y >= top_ && y < bottom_) audytNapis(t, r.left, r.top, r.left + min((int)q.right, room), r.top + q.bottom, q.bottom - (r.bottom - r.top)); }
+            else { const int full = spacedWidth(dc_, t, (int)wcslen(t), gap_[f]), wd = how & DT_END_ELLIPSIS ? min(full, room) : full, xx = how & DT_RIGHT ? r.right - wd : how & DT_CENTER ? r.left + (room - wd) / 2 : r.left, m = how & DT_VCENTER ? (r.top + r.bottom) / 2 : r.top + tm.tmHeight / 2, hh = (int)(tm.tmAscent * .36);
+                audytNapis(t, xx, m - hh, xx + wd, m + hh, wd - room); }
+        }
+#endif
         if (gap_[f] && !(how & (DT_WORDBREAK | DT_CALCRECT))) { spacedText(dc_, t, r, how, gap_[f]); return h; }
         if (!(how & (DT_END_ELLIPSIS | DT_WORDBREAK | DT_CALCRECT))) how |= DT_NOCLIP;  // krotki napis nigdy nie jest ucinany
         DrawTextW(dc_, t, -1, &r, how | DT_NOPREFIX);
@@ -510,8 +518,8 @@ private:
         const float fy = y + h - 42;
         if (!real) { box(x + w / 2 - 176, gy + gh / 2 - 22, 352, 44, 4, SIDEBAR, 235); text(x + w / 2 - 176, gy + gh / 2 - 22, 352, 43, BODY, WHITE, L"Wykres pojawi się po dwóch okrążeniach", DT_SINGLELINE | DT_VCENTER | DT_CENTER); }
         else {
-            lapText(b, best); text(x + 18, fy, 90, 26, LABEL, DIM, L"NAJLEPSZE"); text(x + 100, fy, 110, 25, NUM, PURPLE, b);
-            lapText(b, good ? sum / good : 0); text(x + 230, fy, 90, 26, LABEL, DIM, L"ŚREDNIE"); text(x + 296, fy, 110, 25, NUM, WHITE, b);
+            lapText(b, best); text(x + 18, fy, 90, 26, LABEL, DIM, L"NAJLEPSZE"); text(x + 110, fy, 110, 25, NUM, PURPLE, b);
+            lapText(b, good ? sum / good : 0); text(x + 230, fy, 90, 26, LABEL, DIM, L"ŚREDNIE"); text(x + 306, fy, 110, 25, NUM, WHITE, b);
         }
         if (over >= 0) {
             const float tx = min(gx + over * step + step, x + w - 176), ty = gy + 6; wchar_t d[40];
@@ -750,7 +758,7 @@ private:
         head(L"USTAWIENIA", L"Zachowanie programu i wygląd.");
         toggle(L, 128, CW, L"Uruchamiaj razem z Windows", L"Bez otwierania tego okna, overlay czeka przy zegarze na grę", autostart(), ID_AUTOSTART);
         toggle(L, 194, CW, L"Ukryj overlaye, gdy gra nie jest na wierzchu", L"Po przełączeniu na inny program znikają z ekranu", g_hideUnfocused, ID_FOCUS);
-        toggle(L, 260, CW, L"Sprawdzaj aktualizacje sam", L"Po uruchomieniu i co 12 godzin, nigdy w trakcie jazdy", g_autoUpdate, ID_AUTOUPDATE);
+        toggle(L, 260, CW, L"Sprawdzaj aktualizacje automatycznie", L"Po uruchomieniu i co 12 godzin, nigdy w trakcie jazdy", g_autoUpdate, ID_AUTOUPDATE);
         card(L, 332, CW / 2 - 6, 118, L"KOLOR LAUNCHERA", 1); card(L + CW / 2 + 6, 332, CW / 2 - 6, 118, L"TWÓJ WIERSZ W OVERLAYACH", 10);
         for (int i = 0; i < ACCENTS; i++) {
             const float x = L + CW / 2 + 24 + i * 56.f; const bool on = MINE[i] == g_me, h = hit(x, 390, 44, 44, ID_ME + i);
@@ -796,6 +804,9 @@ private:
         seg(W - 78, 20, W - 66, 20, 1.5f, WHITE); seg(W - 30, 13, W - 18, 25, 1.5f, WHITE); seg(W - 18, 13, W - 30, 25, 1.5f, WHITE);
         switch (page_) { case HOME: home(); break; case OVER: overlays(); break; case PLACE: screen(); break; case TALK: talk(); break; case VOICE: voice(); break; case BRAIN: brains(); break; default: settings(); }
         status();
+#ifdef AUDYT
+        if (g_onlyAsk) audytOdNowa();   // pod pytaniem lezy przyciemniona strona, liczy sie tylko samo pytanie
+#endif
         if (ask_) question();
         GdiFlush();
     }
@@ -847,6 +858,9 @@ private:
         const int mx = (short)LOWORD(l), my = (short)HIWORD(l);
         switch (m) {
             case WM_ERASEBKGND: return 1;
+#ifdef AUDYT
+            case WM_APP + 77: pick_ = (int)w; redraw(); return 0;   // przeglad: wybierz overlay na liscie
+#endif
             case WM_PAINT: { PAINTSTRUCT ps; const HDC dc = BeginPaint(h, &ps); if (px_) { last_ = print(); paint(); BitBlt(dc, 0, 0, w_, h_, dc_, 0, 0, SRCCOPY); } EndPaint(h, &ps); return 0; }
             case WM_TIMER: if (visible()) { if (!g_live) checkPlan(); if (print() != last_) redraw(); } return 0;
             case WM_DPICHANGED: dpi_ = LOWORD(w); fit(false); InvalidateRect(h, nullptr, FALSE); return 0;

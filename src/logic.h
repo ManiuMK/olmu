@@ -45,6 +45,22 @@ inline double tyreOpt(const LMUWheel& w) {
     static const double TYPICAL[] = {80, 90, 100, 50};  // miekka, srednia, twarda, deszczowa
     return w.mCompoundType < 4 ? TYPICAL[w.mCompoundType] : 85;
 }
+// Stan silnika. Gra nie podaje jego uszkodzenia wprost: zostaja obroty, kontrolka przegrzania i brak momentu mimo gazu.
+enum EngineState { ENG_OK, ENG_OFF, ENG_HOT, ENG_DEAD };
+class EngineWatch {
+    double without_ = 0, last_ = -1; bool dead_ = false;  // without_: ile sekund razem na gazie bez momentu
+public:
+    EngineState update(const LMUVehicleTelemetry& t) {
+        const double dt = last_ >= 0 && t.mElapsedTime > last_ ? std::fmin(t.mElapsedTime - last_, 0.2) : 0; last_ = t.mElapsedTime;
+        if (t.mEngineRPM < 100) { without_ = 0; dead_ = false; return ENG_OFF; }  // wylaczony albo zgasl
+        // Popsuty silnik kreca jeszcze kola, wiec obroty sa, ale na pelnym gazie nie ma momentu. Limiter, TC, sprzeglo i zmiana biegu to nie awaria.
+        const bool asks = t.mUnfilteredThrottle > 0.9 && t.mFilteredThrottle > 0.9 && t.mUnfilteredClutch < 0.1 && t.mGear > 0 && !t.mTCActive && !t.mSpeedLimiterActive && !t.mSpeedLimiter
+                       && t.mEngineRPM < t.mEngineMaxRPM * 0.97;
+        if (asks && t.mEngineTorque >= 5) { without_ = 0; dead_ = false; }  // ciagnie
+        else if (asks && (without_ += dt) > 1.5) dead_ = true;
+        return dead_ ? ENG_DEAD : t.mOverheating ? ENG_HOT : ENG_OK;
+    }
+};
 constexpr double TYRE_OK = 15;  // tyle stopni od optymalnej to jeszcze norma: na zielono i "w normie" dla AI
 
 inline bool okNum(double v) { return std::isfinite(v); }

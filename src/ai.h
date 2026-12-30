@@ -187,7 +187,7 @@ private:
                 planMs = (LONG)(GetTickCount64() - t0); planUsed = m;
                 return OK;
             }
-            lastError = ran ? banter::planError(r.data(), r.size()) : "Claude Code nie odpowiedzial w ciagu minuty.";
+            lastError = ran ? banter::planError(r.data(), r.size()) : "Claude Code nie odpowiedział w ciągu minuty.";
         }
         return NO_PLAN;
     }

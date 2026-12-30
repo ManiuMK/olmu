@@ -44,8 +44,9 @@ jobs:
           cd ..
           SHERPA="$PWD/zew/sherpa_onnx" BZIP2="$PWD/zew/bzip2-1.0.8" ./build.sh
           x86_64-w64-mingw32-g++ -std=c++17 -O1 -static tests/mock_lmu.cpp -o "build/Le Mans Ultimate.exe"
+          x86_64-w64-mingw32-g++ -std=c++17 -O1 -static -municode tests/audyt.cpp build/app.res -o build/audyt.exe -lgdi32 -lshell32 -lwinhttp -lwinmm -lole32 -lcrypt32 -lhid -lbcrypt -luuid -lgdiplus
           python3 .github/notatki.py "${{ steps.wersja.outputs.wersja }}" > build/notatki.md
-          mkdir wynik && cp build/LMU-Overlay-Setup.exe "build/Le Mans Ultimate.exe" build/notatki.md tests/windows.ps1 wynik/
+          mkdir wynik && cp build/LMU-Overlay-Setup.exe build/audyt.exe "build/Le Mans Ultimate.exe" build/notatki.md tests/windows.ps1 wynik/
       - uses: actions/upload-artifact@v4
         with:
           name: wynik
@@ -59,6 +60,15 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: wynik
+      - name: Napisy (czy nic sie nie ucina i nie nachodzi)
+        shell: pwsh
+        timeout-minutes: 4
+        run: |
+          [Console]::OutputEncoding = [Text.Encoding]::UTF8
+          mkdir -Force zrzuty/napisy | Out-Null
+          $env:AUDYT_OBRAZY = "$PWD\zrzuty\napisy"
+          & .\audyt.exe
+          exit $LASTEXITCODE
       - name: Instalacja, overlay, glos, sluch, odinstalowanie
         env:
           WERSJA: ${{ needs.budowa.outputs.wersja }}

@@ -528,7 +528,7 @@ void makeDemo(Data& d) {
         d.trace.add(p < 0.5 ? 1 : p < 0.72 ? 0 : clampd((p - 0.72) * 5, 0, 1), p > 0.5 && p < 0.7 ? clampd(1 - (p - 0.5) * 4, 0, 1) : 0, std::sin(i / 14.0) * 0.5);
     }
     d.radar.n = 2; d.radar.car[0] = {-2.4f, 1.5f}; d.radar.car[1] = {0.6f, 10.5f};
-    d.cue = {CUE_SOON, 120};
+    d.cue = {CUE_SOON, 120}; d.engine = ENG_OK; d.pits = false;
     t.mElapsedTime = 500; t.mLapStartET = 358.8; t.mFuelCapacity = 100; t.mHeadlights = true; t.mEngineWaterTemp = 88; t.mEngineOilTemp = 104; v.limits = 1; v.limitsMax = 4; d.info.mSession = 10;
     d.map.reset("demo");
     for (int i = 0; i < TrackMap::N; i++) {
@@ -975,6 +975,7 @@ void sampleLive(ULONGLONG now) {
     if (dist >= in.mLapDist) dist -= in.mLapDist;
     const bool inPit = me->mInPits || me->mInGarageStall, mine = t.mID == me->mID;
     d.cue = g_logic.sample(tet, dist, in.mLapDist, sp, t.mUnfilteredThrottle, t.mUnfilteredBrake, t.mFuel, t.mVirtualEnergy * 100, inPit || d.v.fcy || !mine);
+    static EngineWatch engine; d.engine = engine.update(t); d.pits = inPit;
     static double traceEt = 0;
     if (tet != traceEt) { traceEt = tet; d.trace.add(clampd(t.mUnfilteredThrottle, 0, 1), clampd(t.mUnfilteredBrake, 0, 1), clampd(t.mUnfilteredSteering, -1, 1)); }
 

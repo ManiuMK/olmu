@@ -1,9 +1,10 @@
 @echo off
+chcp 65001 >nul
 rem Uzycie: pobierz.bat glos ^| sluch [auto]
 cd /d "%~dp0"
 set BASE=https://github.com/k2-fsa/sherpa-onnx/releases/download
 if "%1"=="glos" (
-  set CO=glos AI, ok. 130 MB
+  set CO=głos AI, ok. 130 MB
   set URL=%BASE%/tts-models/sherpa-onnx-supertonic-3-tts-int8-2026-05-11.tar.bz2
   set SUMA=82fa96f91c4ef8abaae3a14a3f4153facf88bed821d1f7331cec2700f432c427
 ) else if "%1"=="sluch" (
@@ -20,7 +21,7 @@ if errorlevel 1 goto net
 certutil -hashfile %1.pobierany SHA256 | findstr /i "%SUMA%" >nul
 if errorlevel 1 goto bad
 echo.
-echo Rozpakowuje, to potrwa do minuty...
+echo Rozpakowuję, to potrwa do minuty...
 if not exist %1 mkdir %1
 glos.exe rozpakuj %1.pobierany %1
 if errorlevel 1 goto unp
@@ -29,14 +30,14 @@ echo Gotowe.
 if not "%2"=="auto" pause
 exit /b 0
 :net
-echo Nie udalo sie pobrac. Sprawdz internet. Mozna to powtorzyc z menu overlaya.
+echo Nie udało się pobrać. Sprawdź internet. Możesz to powtórzyć w launcherze, na stronie AI.
 goto fail
 :bad
-echo Pobrany plik jest uszkodzony albo inny niz sprawdzony, usuwam go. Sprobuj jeszcze raz z menu overlaya.
+echo Pobrany plik jest uszkodzony albo inny niż sprawdzony, więc go usuwam. Spróbuj jeszcze raz w launcherze, na stronie AI.
 del %1.pobierany
 goto fail
 :unp
-echo Nie udalo sie rozpakowac. Potrzeba ok. 1,2 GB wolnego miejsca. Zamknij overlay i sprobuj jeszcze raz.
+echo Nie udało się rozpakować. Potrzeba ok. 1,2 GB wolnego miejsca. Zamknij overlay i spróbuj jeszcze raz.
 :fail
 pause
 exit /b 1

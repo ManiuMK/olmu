@@ -63,7 +63,9 @@ int main(int argc, char** argv) {
             if (i == 20) {
                 const bool brake = std::fmod(f * 20, 1) > 0.8; const double m = std::fmod(et, 6) / 6;
                 t.mUnfilteredThrottle = brake ? 0 : 1; t.mUnfilteredBrake = brake ? 0.7 : 0; t.mUnfilteredSteering = std::sin(et) * 0.4;
-                t.mLocalVel.z = -(50 + 20 * m); t.mGear = 2 + (int)(m * 5); t.mEngineMaxRPM = 8500; t.mEngineRPM = 6000 + 2500 * std::fmod(m * 5, 1);
+                t.mLocalVel.z = -(50 + 20 * m); t.mGear = 2 + (int)(m * 5); t.mEngineMaxRPM = 8500; t.mEngineRPM = 6000 + 2500 * std::fmod(m * 5, 1); t.mEngineTorque = brake ? -40 : 400;
+                // Szosty argument "silnik": od 10. sekundy bez mocy, od 16. zgaszony, od 22. znowu pracuje.
+                if (argc > 6 && !strcmp(argv[6], "silnik")) { const double z = (GetTickCount() - t0) / 1000.0; t.mFilteredThrottle = t.mUnfilteredThrottle; if (z > 10 && z < 16) t.mEngineTorque = -20; if (z >= 16 && z < 22) { t.mEngineRPM = 0; t.mEngineTorque = 0; } }
                 t.mTC = 5; t.mTCMax = 11; t.mTCActive = std::fmod(et, 3) < 0.4; t.mABS = 4; t.mABSMax = 9; t.mABSActive = brake; t.mRearBrakeBias = 0.45;
                 t.mElectricBoostMotorState = 2; t.mBatteryChargeFraction = 0.5; t.mDentSeverity[1] = 1; t.mFuelCapacity = 110;
             } else if (i == 19) {  // rywal obok gracza: 3 m w prawo, 2 m do przodu

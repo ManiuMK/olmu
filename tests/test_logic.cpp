@@ -339,7 +339,7 @@ int main() {
     }
     {   // rozmowa: dane dla AI, pamiec i odpowiedzi bez AI
         Sim a(4); a.off[1] = 0.02; a.off[2] = -0.03; a.off[3] = 0.4; for (double t = 0; t <= 250; t += 0.2) { for (auto& w : a.s->tele.mWheels) { w.mWear = 0.8; w.mTireCarcassTemperature = 358; w.mPressure = 180; } a.s->tele.mWheels[2].mWear = 0.61; a.at(t); }
-        strcpy(a.s->veh[1].mVehicleName, "Zespol 2026 #83:WEC"); strcpy(a.s->veh[1].mDriverName, "Tajny Rywal"); a.lg->update(*a.s, a.v);
+        strcpy(a.s->veh[1].mVehicleName, "Zespol 2026 #83:WEC"); strcpy(a.s->veh[1].mDriverName, "Tajny Rywal"); a.s->tele.mEngineRPM = 6000; a.lg->update(*a.s, a.v);
         const chat::Extra x{47, 0.07, 0, {0, 10, 30, 80, 20}, true};
         const std::string f = chat::facts(a.v, a.s->tele, a.s->info, "GT3", x);
         NEAR(f.find("Tajny") == std::string::npos, 1, 0); NEAR(f.find("numer 83") != std::string::npos, 1, 0); NEAR(f.find("lewy tył: 85 st. (w normie), 61%") != std::string::npos, 1, 0);
@@ -368,6 +368,20 @@ int main() {
         NEAR(surfaceC(w), 71, 1e-9); NEAR(innerC(w), 75, 1e-9); NEAR(tyreC(w), 73, 1e-9);
         const std::string f = chat::facts(v, t, in, "Hyper", {}); NEAR(f.find("80 st. (w normie)") != std::string::npos, 1, 0); NEAR(f.find("za zimna") == std::string::npos, 1, 0);
         NEAR(chat::local("jakie mam opony", v, t, in, {}).find("w normie") != std::string::npos, 1, 0);
+    }
+    {   // stan silnika
+        LMUVehicleTelemetry t{}; EngineWatch e; t.mEngineMaxRPM = 8000; t.mGear = 4;
+        double et = 0; const auto run = [&](double secs) { int r = 0; for (const double end = et + secs; et < end; et += 0.05) { t.mElapsedTime = et; r = e.update(t); } return r; };
+        NEAR(run(1), ENG_OFF, 0);
+        t.mEngineRPM = 6000; t.mUnfilteredThrottle = t.mFilteredThrottle = 1; t.mEngineTorque = 400; NEAR(run(1), ENG_OK, 0);
+        t.mOverheating = true; NEAR(run(1), ENG_HOT, 0); t.mOverheating = false;
+        t.mEngineTorque = 0; NEAR(run(1), ENG_OK, 0); t.mEngineRPM = 7900; NEAR(run(0.3), ENG_OK, 0); t.mEngineRPM = 6000; NEAR(run(1), ENG_DEAD, 0);  // 1,5 s razem, limiter nie zeruje
+        t.mUnfilteredThrottle = 0; NEAR(run(1), ENG_DEAD, 0);                                                    // puszczenie gazu niczego nie naprawia
+        t.mUnfilteredThrottle = 1; t.mEngineTorque = 300; NEAR(run(0.2), ENG_OK, 0);
+        for (int i = 0; i < 40; i++) { t.mEngineTorque = 0; NEAR(run(0.1), ENG_OK, 0); t.mEngineTorque = 300; NEAR(run(0.5), ENG_OK, 0); }  // zmiany biegow
+        t.mEngineTorque = 0; t.mSpeedLimiterActive = true; NEAR(run(4), ENG_OK, 0); t.mSpeedLimiterActive = false;  // limiter w boksie
+        t.mTCActive = true; NEAR(run(4), ENG_OK, 0); t.mTCActive = false; t.mUnfilteredClutch = 1; NEAR(run(4), ENG_OK, 0);
+        t.mEngineRPM = 0; NEAR(run(0.2), ENG_OFF, 0);
     }
     {   // dluga odpowiedz w kawalkach: nic nie ginie, pierwszy kawalek to cale zdanie
         const std::string t = "Tak. W deszczu hamuj wcześniej i skręcaj łagodniej niż zwykle. Szukaj szorstkiego asfaltu poza suchą linią! A tarki omijaj";

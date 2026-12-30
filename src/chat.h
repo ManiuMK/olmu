@@ -85,7 +85,7 @@ inline std::string facts(const View& v, const LMUVehicleTelemetry& t, const LMUS
     if (x.forecast) add(s, "Szansa deszczu na początku, w 25, 50, 75%% i na końcu sesji: %.0f, %.0f, %.0f, %.0f, %.0f%%; teraz jest %.0f%% sesji\n", x.rain[0], x.rain[1], x.rain[2], x.rain[3], x.rain[4],
                         in.mEndET > 1 ? clampd(in.mCurrentET / in.mEndET, 0, 1) * 100 : 0);
     if (x.aero >= 0) add(s, "Uszkodzenia: aerodynamika %.0f%%, zawieszenie %.0f%%\n", x.aero * 100, x.susp > 0 ? x.susp * 100 : 0);
-    if (t.mOverheating) s += "Silnik się przegrzewa\n";
+    if (t.mEngineRPM < 100) s += "Silnik nie pracuje\n"; else if (t.mOverheating) s += "Silnik się przegrzewa\n"; else s += "Silnik pracuje, brak alarmów\n";
     return s;
 }
 
@@ -172,6 +172,7 @@ inline std::string local(const std::string& question, const View& v, const LMUVe
         return banter::words(s);
     }
     if (has({"uszkod", "auto", "samochod", "zawiesz", "aero", "silnik"}) && !has({"za mna", "przede", "przed mna"})) {
+        if (t.mEngineRPM < 100) return "Silnik nie pracuje.";
         if (t.mOverheating) return "Silnik się przegrzewa.";
         int d = 0; for (int k : t.mDentSeverity) d += k;
         if (x.aero > 0.005 || x.susp > 0.005) { add(s, "Aerodynamika: %.0f procent uszkodzeń. Zawieszenie: %.0f procent.", x.aero * 100, std::fmax(0, x.susp) * 100); return banter::words(s); }
