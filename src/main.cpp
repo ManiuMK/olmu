@@ -205,7 +205,7 @@ constexpr int LAYOUTS = 3;
 constexpr struct { const wchar_t *key, *label, *title; } LAYOUT_DEF[LAYOUTS] = {
     {L"practice", L"Trening", L"TRENING"}, {L"qualify", L"Kwalifikacje", L"KWALIFIKACJE"}, {L"race", L"Wyścig", L"WYŚCIG"}};
 constexpr int SCALES[] = {75, 100, 125, 150, 200}, LAYOUT = 3;
-enum { ID_EDIT = 1, ID_EXIT, ID_RESET, ID_FOCUS, ID_AUTO, ID_COPY, ID_VOICE, ID_SPOTTER, ID_BEEP, ID_TEST, ID_RADIO, ID_WINVOICE, ID_PANEL = 100, ID_SCALE = 200, ID_LAYOUT = 300, ID_PROFILE = 320, ID_PNEW = 345, ID_PREN, ID_PDEL, ID_PMENU, ID_ASK_OK, ID_ASK_NO, ID_TONE = 400, ID_HUMOR = 500, ID_AIMODE = 520, ID_MODEL = 540, ID_KEY = 560, ID_AITEST, ID_TALK = 580, ID_LEARN, ID_UNLEARN, ID_EARS, ID_AIERR, ID_GETVOICE, ID_LOGIN, ID_UPDATE = 600, ID_AUTOUPDATE, ID_LAUNCHER = 620, ID_GAME, ID_AUTOSTART, ID_FOLDER, ID_SEND, ID_ACCENT = 630, ID_ASK = 640, ID_ME = 650, ID_ALIGN = 660, ID_MENU = 670, ID_DONE, ID_PLAIN, ID_SPLIT, ID_NAV = 700, ID_SLIDE = 720, ID_PICK = 740, ID_THUMB = 760, ID_LAPS = 800, ID_EDGE = 900 };
+enum { ID_EDIT = 1, ID_EXIT, ID_RESET, ID_FOCUS, ID_AUTO, ID_COPY, ID_VOICE, ID_SPOTTER, ID_BEEP, ID_TEST, ID_RADIO, ID_WINVOICE, ID_PANEL = 100, ID_SCALE = 200, ID_LAYOUT = 300, ID_PROFILE = 320, ID_PNEW = 345, ID_PREN, ID_PDEL, ID_PMENU, ID_ASK_OK, ID_ASK_NO, ID_TONE = 400, ID_HUMOR = 500, ID_AIMODE = 520, ID_MODEL = 540, ID_KEY = 560, ID_AITEST, ID_TALK = 580, ID_LEARN, ID_UNLEARN, ID_EARS, ID_AIERR, ID_GETVOICE, ID_LOGIN, ID_UPDATE = 600, ID_AUTOUPDATE, ID_LAUNCHER = 620, ID_GAME, ID_AUTOSTART, ID_FOLDER, ID_SEND, ID_ACCENT = 630, ID_ASK = 640, ID_ME = 650, ID_ALIGN = 660, ID_MENU = 670, ID_DONE, ID_PLAIN, ID_SPLIT, ID_RAW, ID_NAV = 700, ID_SLIDE = 720, ID_PICK = 740, ID_THUMB = 760, ID_LAPS = 800, ID_EDGE = 900 };
 constexpr const wchar_t* HUMOR[] = {L"Poważny", L"Czasem zażartuje", L"Komik"};
 enum { AI_OFF, AI_KEY, AI_3LAPS, AI_LAP, AI_MODES };
 constexpr const wchar_t* AI_MODE[AI_MODES] = {L"Wyłączone", L"Tylko gdy pytam (rozmowa, Ctrl+Shift+F10)", L"Gdy pytam, co 3 okrążenia i na mecie", L"Gdy pytam, co okrążenie i na mecie"};
@@ -511,7 +511,7 @@ void makeDemo(Data& d) {
         auto& w = t.mWheels[i];
         w.mTireCarcassTemperature = temp[i] + 273.15; w.mWear = wear[i]; w.mPressure = 178 + i; w.mBrakeTemp = 410 + 15 * i + 273.15;
         w.mOptimalTemp = 87 + 273.15f; w.mCompoundType = 1; v.wearLap[i] = 1.3 + i * 0.2;
-        for (int k = 0; k < 3; k++) w.mTemperature[k] = temp[i] + 273.15 + (k - 1) * 9;
+        for (int k = 0; k < 3; k++) { w.mTemperature[k] = temp[i] + 273.15 + (k - 1) * 9 - 2; w.mTireInnerLayerTemperature[k] = temp[i] + 273.15 + 2; }
     }
     t.mGear = 5; t.mEngineRPM = 7420; t.mEngineMaxRPM = 8500; t.mLocalVel.z = -66.4; t.mUnfilteredThrottle = 0.86; t.mUnfilteredSteering = -0.35;
     t.mTC = 5; t.mTCMax = 11; t.mTCSlip = 4; t.mTCSlipMax = 9; t.mTCCut = 3; t.mTCCutMax = 9; t.mABS = 4; t.mABSMax = 9; t.mTCActive = true;
@@ -1208,6 +1208,7 @@ void showMenu() {
         const Place& p = place(g_target);
         _snwprintf(b, 96, L"Przywróć rozmiar i szerokość\t%d%% / %d%%", p.size, p.wide); d.add(m, ID_PLAIN, b, p.size == 100 && p.wide == 100 ? DarkMenu::OFF : 0, 11);
         if (g_target == P_INPUT || g_target == P_TRACE || g_target == P_BARS) d.add(m, ID_SPLIT, place(P_INPUT).split ? L"Połącz wykres i inputy" : L"Rozdziel wykres i inputy", 0, 35);
+        if (g_target == P_TYRES || g_target == P_COMBO) d.add(m, ID_RAW, L"Surowe temperatury", on(g_rawTyres), 18);
         d.add(m, ID_PANEL + g_target, L"Ukryj ten overlay", 0, 28);
         d.line(m);
     } else {
@@ -1351,6 +1352,7 @@ void command(int id) {
         for (int i = 0; i < P_COUNT; i++) applySize(i);
     }
     else if (id == ID_SPLIT) splitInputs();
+    else if (id == ID_RAW) { g_rawTyres = !g_rawTyres; g_panel[P_TYRES].stale = g_panel[P_COMBO].stale = true; }
     else if (id >= ID_PANEL && id < ID_PANEL + P_MENU) {
         bool& on = place(id - ID_PANEL).enabled; on = !on;
         if (id - ID_PANEL == P_COMBO) place(P_DASH).enabled = place(P_TYRES).enabled = !on;  // laczony zastepuje dwa osobne i na odwrot

@@ -453,6 +453,7 @@ inline COLORREF heat(double t, double opt) {  // zielony w normie, dalej plynnie
     const auto mix = [&](int a, int b) { return (int)(a + (b - a) * k); };
     return RGB(mix(GetRValue(GREEN), GetRValue(to)), mix(GetGValue(GREEN), GetGValue(to)), mix(GetBValue(GREEN), GetBValue(to)));
 }
+inline bool g_rawTyres = false;  // pokaz surowe temperatury warstw, do porownania z ekranem gry
 inline void buildTyres(Scene& s, const Data& d) {
     s.reset(330, 226);
     s.title(L"OPONY");
@@ -473,7 +474,12 @@ inline void buildTyres(Scene& s, const Data& d) {
             const double mean = (w.mTemperature[0] + w.mTemperature[1] + w.mTemperature[2]) / 3;
             const COLORREF z[3] = {heat(temp + w.mTemperature[0] - mean, opt), heat(temp + w.mTemperature[1] - mean, opt), heat(temp + w.mTemperature[2] - mean, opt)};
             for (int k = 0; k < 3; k++) s.rect(bx + k * 16.5f, y + 16, 15, 62, z[k], 4, 225);
-            s.text(bx, y + 16, 48, 62, F_NUM, A_CENTER, WHITE, L"%.0f°", temp);
+            s.text(bx, y + 16, 48, 62, F_NUM, A_CENTER, WHITE, g_rawTyres ? L"%.1f" : L"%.0f°", temp);
+        }
+        if (g_rawTyres) {
+            s.text(tx, y + 16, 74, 17, F_SMALL, al, WHITE, L"pow. %.1f", surfaceC(w)); s.text(tx, y + 33, 74, 17, F_SMALL, al, WHITE, L"wewn. %.1f", innerC(w));
+            s.text(tx, y + 50, 74, 17, F_SMALL, al, WHITE, L"kark. %.1f", carcassC(w)); s.text(tx, y + 67, 74, 17, F_SMALL, al, DIM, L"opt. %.1f", w.mOptimalTemp);
+            continue;
         }
         s.text(tx, y + 14, 74, 22, F_NUM, al, wear < 30 ? RED : wear < 55 ? AMBER : WHITE, L"%.0f%%", wear);
         if (lap > 0) {

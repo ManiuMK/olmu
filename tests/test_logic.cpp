@@ -363,6 +363,9 @@ int main() {
         const double typ[] = {80, 90, 100, 50, 85}; w.mOptimalTemp = 0; for (int i = 0; i < 5; i++) { w.mCompoundType = (uint8_t)i; NEAR(tyreOpt(w), typ[i], 0); }
         static LMUVehicleTelemetry t{}; static LMUScoringInfo in{}; static View v{};
         for (auto& q : t.mWheels) { q.mTireCarcassTemperature = 80 + 273.15; q.mOptimalTemp = 363.15f; q.mWear = 1; q.mBrakeTemp = 700; for (double& x : q.mTemperature) x = 60 + 273.15; }
+        NEAR(tyreC(t.mWheels[0]), 80, 1e-9);  // bez warstwy wewnetrznej zostaje karkas
+        w.mTireCarcassTemperature = 76 + 273.15; for (int i = 0; i < 3; i++) { w.mTemperature[i] = 70 + i + 273.15; w.mTireInnerLayerTemperature[i] = 75 + 273.15; }
+        NEAR(surfaceC(w), 71, 1e-9); NEAR(innerC(w), 75, 1e-9); NEAR(tyreC(w), 73, 1e-9);
         const std::string f = chat::facts(v, t, in, "Hyper", {}); NEAR(f.find("80 st. (w normie)") != std::string::npos, 1, 0); NEAR(f.find("za zimna") == std::string::npos, 1, 0);
         NEAR(chat::local("jakie mam opony", v, t, in, {}).find("w normie") != std::string::npos, 1, 0);
     }

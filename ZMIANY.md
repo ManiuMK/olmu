@@ -1,5 +1,10 @@
 # Zmiany
 
+## 2.7.3
+
+- Temperatura opon jest bliższa tej z ekranu gry: środek między powierzchnią a warstwą wewnętrzną zamiast temperatury karkasu, która była o 2-3 stopnie wyższa.
+- `Surowe dane` przy overlayu `Opony` pokazują temperaturę każdej warstwy z dokładnością do 0,1 stopnia.
+
 ## 2.7.2
 
 - Poprawione kolory opon: wynikają teraz z pokazanej temperatury, a nie z szybko stygnącej powierzchni. Zielony = do 15 stopni od optymalnej dla danej mieszanki.

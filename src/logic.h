@@ -31,7 +31,13 @@ inline void brandOf(const char* model, const char* team, char (&out)[4]) {
 
 // Hamulce sa w kelwinach, choc opis danych gry mowi o stopniach Celsjusza (sprawdzone z HUD-em gry).
 inline double brakeC(const LMUWheel& w) { return w.mBrakeTemp - 273.15; }
-inline double tyreC(const LMUWheel& w) { return w.mTireCarcassTemperature - 273.15; }  // wnetrze opony: ta liczbe pokazujemy
+// Temperatury opony w stopniach: powierzchnia, warstwa pod nia i karkas.
+inline double surfaceC(const LMUWheel& w) { return (w.mTemperature[0] + w.mTemperature[1] + w.mTemperature[2]) / 3 - 273.15; }
+inline double innerC(const LMUWheel& w) { return (w.mTireInnerLayerTemperature[0] + w.mTireInnerLayerTemperature[1] + w.mTireInnerLayerTemperature[2]) / 3 - 273.15; }
+inline double carcassC(const LMUWheel& w) { return w.mTireCarcassTemperature - 273.15; }
+// Liczba, ktora pokazujemy. Ekran LMU od wersji 1.0 nie pokazuje zadnej z tych warstw wprost, tylko wartosc miedzy powierzchnia
+// a warstwa wewnetrzna; dokladny wzor nie jest znany, wiec bierzemy srodek. Karkas byl o 2-3 stopnie za cieply.
+inline double tyreC(const LMUWheel& w) { return w.mTemperature[1] > 200 && w.mTireInnerLayerTemperature[1] > 200 ? (surfaceC(w) + innerC(w)) / 2 : carcassC(w); }
 // Temperatura, w ktorej opona trzyma najlepiej. Gra podaje ja raz w kelwinach, raz w stopniach; bez niej bierzemy typowa dla mieszanki.
 inline double tyreOpt(const LMUWheel& w) {
     const double t = w.mOptimalTemp > 200 ? w.mOptimalTemp - 273.15 : w.mOptimalTemp;

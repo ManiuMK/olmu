@@ -504,13 +504,13 @@ private:
     static constexpr int GROUPS = 4;
     static const Info* group(int g, const wchar_t*& title, int& n) {
         static const Info A[] = {{P_MAIN, 8, L"Delta i flagi", L"Różnica do najlepszego okrążenia, przewidywany czas, flagi i kary."}, {P_DASH, 0, L"Deska", L"Bieg, prędkość, obroty, kontrolki, energia, bateria i ustawienia z kierownicy."},
-                                 {P_COMBO, 18, L"Deska z oponami", L"Deska i opony w jednym. Włączenie wyłącza te dwa osobne, wyłączenie je przywraca."},
+                                 {P_COMBO, 18, L"Deska z oponami", L"Deska i opony w jednym, zamiast dwóch osobnych."},
                                  {P_INPUT, 36, L"Telemetria", L"Wykres pedałów i kierownicy razem z inputami."}, {P_TRACE, 36, L"Wykres", L"Przebieg gazu, hamulca i kierownicy z ostatnich sekund."},
                                  {P_BARS, 37, L"Inputy", L"Sprzęgło, hamulec i gaz w procentach oraz skręt kierownicy."}, {P_LIFT, 17, L"Pasek LIFT", L"Odlicza metry do puszczenia gazu. Widać go tylko, gdy oszczędzanie skreśla postój."}};
         static const Info B[] = {{P_SESSION, 8, L"Sesja", L"Czas do końca, pozycja w klasie i ogólnie, okrążenie, limity toru i godzina."}, {P_STAND, 10, L"Klasyfikacja", L"Wszystkie klasy: awans od startu, opony, energia, czasy, strata i odstęp."}, {P_REL, 19, L"Auta w pobliżu", L"Kto jest przed i za Tobą, z oponami, energią, karami i odstępem."},
                                  {P_RADAR, 21, L"Radar", L"Auta tuż obok, widziane z góry. Pojawia się, gdy ktoś jest blisko."}, {P_PITOUT, 7, L"Po postoju", L"Na której pozycji i między kim wyjedziesz, gdybyś teraz zjechał do boksu."}};
         static const Info C[] = {{P_FUEL, 9, L"Paliwo i energia", L"Zużycie, zasięg, ile dolać do mety i ile oszczędzić na okrążenie więcej."}, {P_STRAT, 7, L"Strategia", L"Kiedy zjechać, co ustawić w boksie, fuel ratio i cel oszczędzania."},
-                                 {P_TYRES, 18, L"Opony", L"Temperatury, zużycie na okrążenie, stan na mecie, ciśnienie i hamulce."}, {P_DAMAGE, 16, L"Uszkodzenia", L"Wgniecenia, aerodynamika i zawieszenie. Widać je dopiero, gdy są."}};
+                                 {P_TYRES, 18, L"Opony", L"Temperatury, zużycie, stan na mecie, ciśnienie, hamulce."}, {P_DAMAGE, 16, L"Uszkodzenia", L"Wgniecenia, aerodynamika i zawieszenie. Widać je dopiero, gdy są."}};
         static const Info D[] = {{P_MAP, 11, L"Mapa toru", L"Wszystkie auta na torze. Mapa uczy się z pierwszego okrążenia."}, {P_LAPS, 8, L"Okrążenia i sektory", L"Bieżący czas, sektory w kolorach i historia okrążeń ze zużyciem."}, {P_WEATHER, 20, L"Pogoda", L"Temperatury, deszcz, przyczepność i prognoza na sesję."}};
         static const struct { const Info* p; int n; const wchar_t* t; } G[GROUPS] = {{A, 7, L"JAZDA"}, {B, 5, L"WYŚCIG"}, {C, 4, L"AUTO"}, {D, 3, L"TOR"}};
         title = G[g].t; n = G[g].n; return G[g].p;
@@ -563,6 +563,7 @@ private:
         const float by = y0 + ph + 12;
         box(px, by, pw, H - 28 - by, 4, CARD, 236);
         icon(px + 18, by + 17, 26, c.ic, g_accent, 2); text(px + 56, by + 10, 400, 24, H2, WHITE, c.name); text(px + 56, by + 34, pw - 140, 20, SMALL, DIM, c.about);
+        if (pick_ == P_TYRES || pick_ == P_COMBO) { const wchar_t* t = g_rawTyres ? L"ZWYKŁY WIDOK" : L"SUROWE DANE"; const float w = wide(LABEL, t) + 58; button(px + pw - 86 - w, by + 13, t, ID_RAW, g_rawTyres, w, 18); }
         if (pick_ == P_INPUT || pick_ == P_TRACE || pick_ == P_BARS) { const wchar_t* t = place(P_INPUT).split ? L"POŁĄCZ" : L"ROZDZIEL"; const float w = wide(LABEL, t) + 58; button(px + pw - 86 - w, by + 13, t, ID_SPLIT, false, w, 35); }
         hit(px + pw - 70, by + 14, 60, 32, ID_PANEL + pick_); knob(px + pw - 58, by + 19, place(pick_).enabled);
         box(px + 16, by + 66, pw - 32, 1, 0, HAIR);
