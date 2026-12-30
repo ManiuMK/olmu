@@ -1,0 +1,10 @@
+name: Proba
+on: {push: {branches: [proba-czcionka]}}
+permissions: {contents: read}
+jobs:
+  t:
+    runs-on: windows-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - run: g++ t.cpp -o t.exe -lgdi32 -static; .\t.exe
