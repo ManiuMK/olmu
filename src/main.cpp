@@ -263,7 +263,7 @@ static wchar_t g_ini[MAX_PATH], g_dir[MAX_PATH];
 static int g_scale = 100, g_opacity = 88, g_maxSaving = 8;
 static double g_ratioIni = 0;
 static Updater g_update;
-static bool g_autoUpdate = true, g_updateReady = false;  // updateReady: jest nowsza wersja, czekamy z pytaniem, az nie bedzie jazdy
+static bool g_autoUpdate = true, g_updateFound = false, g_updateReady = false;  // updateReady: jest nowsza wersja, czekamy z pytaniem, az nie bedzie jazdy
 static ULONGLONG g_updateAt = 0;
 static bool g_edit = false, g_hideUnfocused = true, g_live = false, g_haveView = false;
 static double g_lastEt = -1;
@@ -877,12 +877,15 @@ void talkTick() {
 }
 
 // ---------- aktualizacje ----------
-// Pytamy tylko, gdy nikt nie jedzie; bez zgody nic sie nie instaluje.
+// Sami pytamy tylko, gdy nikt nie jedzie; po recznym kliknieciu odpowiadamy zawsze. Bez zgody nic sie nie instaluje.
+bool launcherAsk(int what, bool open);                         // pytanie w launcherze; false = jest zamkniety
+bool launcherNote(const wchar_t* text, COLORREF c);            // krotki komunikat w launcherze; false = jest zamkniety
 void updateTick() {
     const ULONGLONG now = GetTickCount64();
     if (g_autoUpdate && !g_live && now >= g_updateAt) { g_updateAt = now + 12ULL * 3600 * 1000; g_update.check(false); }
     if (!g_updateReady || g_live || g_talk != TALK_IDLE) return;
     g_updateReady = false;
+    if (launcherAsk(ID_UPDATE + 10, false)) return;
     CreateThread(nullptr, 0, [](LPVOID) -> DWORD {
         const std::wstring v(g_update.found.version.begin(), g_update.found.version.end());
         const std::wstring t = L"Jest nowa wersja " + v + L" (masz " + std::wstring(LMU_VERSION, LMU_VERSION + strlen(LMU_VERSION)) + L").\n\nPobrać i zainstalować teraz? Overlay sam się zamknie i uruchomi ponownie, ustawienia zostaną.";
@@ -891,18 +894,20 @@ void updateTick() {
     }, nullptr, 0, nullptr);
 }
 void onUpdate(WPARAM e) {
-    if (e == Updater::NEWER) { g_updateReady = true; return; }
+    if (e == Updater::NEWER) { g_updateFound = true; if (g_update.asked) launcherAsk(ID_UPDATE + 10, true); else g_updateReady = true; return; }
     if (e == Updater::READY) {
         std::wstring dir = g_dir; if (dir.size() > 3) dir.pop_back();     // bez koncowego ukosnika
         const std::wstring args = L"/S /UPDATE /D=" + dir;                // /D musi byc ostatnie i bez cudzyslowow
         if ((INT_PTR)ShellExecuteW(nullptr, L"open", g_update.file.c_str(), args.c_str(), nullptr, SW_SHOWNORMAL) > 32) DestroyWindow(g_main);
-        else popup(L"aktualizacja", L"Nie udało się uruchomić instalatora.");
+        else if (!launcherNote(L"Nie udało się uruchomić instalatora.", RED)) popup(L"aktualizacja", L"Nie udało się uruchomić instalatora.");
         return;
     }
     if (!g_update.asked) return;  // automatyczne sprawdzenie milczy, gdy nie ma nowosci albo internetu
-    popup(L"aktualizacja", e == Updater::CURRENT ? L"Masz najnowszą wersję " LMU_WVERSION L"."
-                         : e == Updater::BAD_FILE ? L"Pobrany plik nie zgadza się z sumą kontrolną, więc go usunąłem. Spróbuj jeszcze raz."
-                                                  : L"Nie udało się sprawdzić lub pobrać aktualizacji. Sprawdź internet i spróbuj później.");
+    if (e == Updater::CURRENT) g_updateFound = false;
+    const wchar_t* t = e == Updater::CURRENT ? L"Masz najnowszą wersję " LMU_WVERSION L"."
+                     : e == Updater::BAD_FILE ? L"Pobrany plik nie zgadza się z sumą kontrolną, więc go usunąłem. Spróbuj jeszcze raz."
+                                              : L"Nie udało się połączyć z GitHubem. Sprawdź internet i spróbuj za chwilę.";
+    if (!launcherNote(t, e == Updater::CURRENT ? GREEN : RED)) popup(L"aktualizacja", t);
 }
 
 // ---------- petla ----------
@@ -1182,6 +1187,12 @@ bool quietCheck() { const bool q = g_launcher.quiet; g_launcher.quiet = false; r
 
 #include "menu.h"
 
+bool launcherAsk(int what, bool open) {
+    if (!g_launcher.visible()) { if (!open) return false; if (g_edit) setEdit(false); g_launcher.open(); }
+    g_launcher.ask(what);
+    return true;
+}
+bool launcherNote(const wchar_t* text, COLORREF c) { if (!g_launcher.visible()) return false; g_launcher.note(text, c); return true; }
 void profileItems(DarkMenu& d, HMENU m) {
     const auto v = g_profiles.list();
     for (size_t i = 0; i < v.size(); i++) d.add(m, ID_PROFILE + i, v[i].c_str(), v[i] == g_profiles.active ? DarkMenu::CHECK : 0);
@@ -1239,7 +1250,7 @@ void showMenu() {
         d.line(ai); d.add(ai, ID_NAV + Launcher::BRAIN, L"Model, logowanie i klucze...", 0, 6);
         d.add(m, ID_FOCUS, L"Ukryj, gdy gra nie jest na wierzchu", on(g_hideUnfocused));
         d.line(m);
-        d.add(m, ID_UPDATE, L"Sprawdź aktualizacje\t" LMU_WVERSION, 0, 12); d.add(m, ID_NAV + Launcher::SETTINGS, L"Ustawienia", 0, 6);
+        d.add(m, ID_UPDATE, g_updateFound ? L"Pobierz nową wersję\t" LMU_WVERSION : L"Sprawdź aktualizacje\t" LMU_WVERSION, 0, 12); d.add(m, ID_NAV + Launcher::SETTINGS, L"Ustawienia", 0, 6);
         d.add(m, ID_EXIT, L"Wyłącz overlay", 0, 29);
     }
     const int id = d.show(g_edit ? g_shield.window() : g_main);
@@ -1316,8 +1327,8 @@ void command(int id) {
             if (!g_ai.ask(j)) popup(L"Sprawdzenie AI", L"AI właśnie odpowiada. Spróbuj jeszcze raz za chwilę.");
         }
     }
-    else if (id == ID_UPDATE) { if (!g_update.check(true)) popup(L"aktualizacja", L"Już sprawdzam lub pobieram."); return; }
-    else if (id == ID_UPDATE + 10) { g_update.download(); return; }
+    else if (id == ID_UPDATE) { if (!g_update.check(true)) g_update.asked = true; g_launcher.redraw(); return; }  // juz sprawdza: wynik i tak pokazemy
+    else if (id == ID_UPDATE + 10) { g_update.download(); g_launcher.open(); return; }  // postep widac w launcherze
     else if (id == ID_AUTOUPDATE) { g_autoUpdate = !g_autoUpdate; g_updateAt = 0; }
     else if (id == ID_AIERR) { popup(L"Ostatni błąd AI", aiErrorText(L"AI ostatnio nie odpowiedziało.").c_str()); return; }
     else if (id == ID_TALK) { talkStart(true, false); return; }

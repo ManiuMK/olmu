@@ -1,5 +1,10 @@
 # Zmiany
 
+## 2.7.4
+
+- `Sprawdź aktualizacje` odpowiada zawsze, także w trakcie jazdy (wcześniej overlay milczał, dopóki nie zjechało się z toru).
+- Pytanie o aktualizację i postęp pobierania są w launcherze.
+
 ## 2.7.3
 
 - Temperatura opon jest bliższa tej z ekranu gry: środek między powierzchnią a warstwą wewnętrzną zamiast temperatury karkasu, która była o 2-3 stopnie wyższa.

@@ -88,6 +88,7 @@ public:
     }
     bool answer() {  // true = profil sie zmienil
         if (!ask_) return false;
+        if (ask_ == ID_UPDATE + 10) { ask(0); PostMessageW(g_main, WM_COMMAND, ID_UPDATE + 10, 0); return false; }
         if (ask_ == ID_PDEL) { const bool ok = g_profiles.remove(); ask(0); return ok; }
         wchar_t w[64] = {}; GetWindowTextW(edit_, w, 64);
         wrong_ = ask_ == ID_PNEW ? g_profiles.create(w) : g_profiles.rename(w);
@@ -96,6 +97,7 @@ public:
         return true;
     }
     bool asking() const { return ask_ != 0; }
+    void note(const wchar_t* t, COLORREF c) { note_ = t; noteC_ = c; noteUntil_ = GetTickCount64() + 7000; redraw(); }
     std::string typed() {             // tekst z pola rozmowy; czysci pole
         wchar_t w[400] = {}; char u[1300] = {};
         GetWindowTextW(edit_, w, 400);
@@ -119,6 +121,7 @@ private:
     std::vector<Hit> hits_;
     unsigned long long last_ = 0;
     int ask_ = 0; const wchar_t* wrong_ = nullptr;
+    const wchar_t* note_ = L""; COLORREF noteC_ = 0; ULONGLONG noteUntil_ = 0;
     float top_ = 0, bottom_ = H;      // obszar rysowania (przewijana rozmowa)
 
     // ---- okno ----
@@ -172,22 +175,41 @@ private:
     void placeEdit() {  // jedno pole tekstowe: rozmowa albo nazwa profilu
         if (ask_) SetWindowPos(edit_, nullptr, X(AX + 38), X(AY + 87), X(AW - 76), X(24), SWP_NOZORDER);
         else SetWindowPos(edit_, nullptr, X(L + 18), X(H - 58), X(CW - 250), X(24), SWP_NOZORDER);
-        ShowWindow(edit_, ask_ ? (ask_ == ID_PDEL ? SW_HIDE : SW_SHOW) : page_ == TALK ? SW_SHOW : SW_HIDE);
+        ShowWindow(edit_, ask_ ? (ask_ == ID_PNEW || ask_ == ID_PREN ? SW_SHOW : SW_HIDE) : page_ == TALK ? SW_SHOW : SW_HIDE);
+    }
+    // Pasek na dole: co robi aktualizacja albo krotki komunikat.
+    void status() {
+        const LONG ph = g_update.phase; const bool load = ph == Updater::LOADING, check = ph == Updater::CHECKING && g_update.asked, say = GetTickCount64() < noteUntil_;
+        if (!load && !check && !say) return;
+        wchar_t b[64]; const wchar_t* t = note_;
+        if (load) { _snwprintf(b, 64, g_update.percent >= 100 ? L"Pobrane, uruchamiam instalator..." : L"Pobieram nową wersję: %ld%%", (long)g_update.percent); b[63] = 0; t = b; }
+        else if (check) t = L"Sprawdzam aktualizacje...";
+        const float w = min((float)CW, max(340.f, wide(BODY, t) + 76)), x = L + (CW - w) / 2, y = H - 76;
+        box(x - 1, y - 1, w + 2, 50, 7, HAIR); box(x, y, w, 48, 6, RGB(16, 18, 23));
+        icon(x + 16, y + 14, 20, load || check ? 12 : noteC_ == GREEN ? 13 : 16, load || check ? g_accent : noteC_, 2);
+        text(x + 48, y, w - 60, load ? 40.f : 47.f, BODY, WHITE, t);
+        if (load) { box(x + 48, y + 36, w - 66, 4, 2, HOVER); box(x + 48, y + 36, (w - 66) * min(100L, (long)g_update.percent) / 100, 4, 2, g_accent); }
     }
     void question() {
         hits_.clear();
         box(0, 0, W, H, 0, RGB(4, 6, 9), 170);
         box(AX - 1, AY - 1, AW + 2, AH + 2, 7, HAIR); box(AX, AY, AW, AH, 6, CARD); box(AX, AY, AW, 3, 1, g_accent);
-        icon(AX + 24, AY + 22, 22, ask_ == ID_PNEW ? 30 : ask_ == ID_PREN ? 31 : 32, g_accent, 2);
-        text(AX + 56, AY + 18, AW - 80, 30, H2, WHITE, ask_ == ID_PNEW ? L"Nowy profil" : ask_ == ID_PREN ? L"Zmień nazwę profilu" : L"Usunąć profil?");
-        if (ask_ == ID_PDEL) { const std::wstring t = L"„" + g_profiles.active + L"” zniknie razem ze swoim układem overlayów. Tego nie da się cofnąć."; text(AX + 24, AY + 62, AW - 48, 60, BODY, DIM, t.c_str(), DT_WORDBREAK); }
+        const bool upd = ask_ == ID_UPDATE + 10;
+        icon(AX + 24, AY + 22, 22, upd ? 12 : ask_ == ID_PNEW ? 30 : ask_ == ID_PREN ? 31 : 32, g_accent, 2);
+        const std::wstring nv = L"Jest nowa wersja " + std::wstring(g_update.found.version.begin(), g_update.found.version.end());
+        text(AX + 56, AY + 18, AW - 80, 30, H2, WHITE, upd ? nv.c_str() : ask_ == ID_PNEW ? L"Nowy profil" : ask_ == ID_PREN ? L"Zmień nazwę profilu" : L"Usunąć profil?");
+        if (upd) {
+            text(AX + 24, AY + 58, AW - 48, 50, BODY, DIM, L"Masz " LMU_WVERSION L". Overlay pobierze nową, zamknie się i uruchomi ponownie. Ustawienia zostaną.", DT_WORDBREAK);
+            if (g_live) text(AX + 24, AY + 118, AW - 48, 22, SMALL, AMBER, L"Jesteś na torze: overlaye znikną na kilkanaście sekund.");
+        } else if (ask_ == ID_PDEL) { const std::wstring t = L"„" + g_profiles.active + L"” zniknie razem ze swoim układem overlayów. Tego nie da się cofnąć."; text(AX + 24, AY + 62, AW - 48, 60, BODY, DIM, t.c_str(), DT_WORDBREAK); }
         else {
             if (ask_ == ID_PNEW) text(AX + 24, AY + 50, AW - 48, 22, SMALL, DIM, L"Zacznie jako kopia tego, co masz teraz.");
             box(AX + 24, AY + 78, AW - 48, 42, 4, wrong_ ? RED : HOVER); box(AX + 25, AY + 79, AW - 50, 40, 3, CARD);
             if (wrong_) text(AX + 24, AY + 124, AW - 48, 22, SMALL, RED, wrong_);
         }
-        const wchar_t* ok = ask_ == ID_PNEW ? L"UTWÓRZ" : ask_ == ID_PREN ? L"ZAPISZ" : L"USUŃ"; const float w = wide(LABEL, ok) + 34, c = wide(LABEL, L"ANULUJ") + 34;
-        button(AX + AW - 24 - w, AY + AH - 54, ok, ID_ASK_OK, true, w); button(AX + AW - 34 - w - c, AY + AH - 54, L"ANULUJ", ID_ASK_NO, false, c);
+        const wchar_t* no = upd ? L"PÓŹNIEJ" : L"ANULUJ";
+        const wchar_t* ok = upd ? L"POBIERZ" : ask_ == ID_PNEW ? L"UTWÓRZ" : ask_ == ID_PREN ? L"ZAPISZ" : L"USUŃ"; const float w = wide(LABEL, ok) + 34, c = wide(LABEL, no) + 34;
+        button(AX + AW - 24 - w, AY + AH - 54, ok, ID_ASK_OK, true, w); button(AX + AW - 34 - w - c, AY + AH - 54, no, ID_ASK_NO, false, c);
     }
     // Obrazek z zasobow, przeskalowany tak, by wypelnil prostokat.
     static void picture(int id, int w, int h, std::vector<DWORD>& out, float focusX) {
@@ -449,7 +471,7 @@ private:
         row(L + 16, y0 + 164, lw - 32, L"Rozumienie mowy", ears ? Status{GREEN, L"Zainstalowane"} : Status{AMBER, L"Do pobrania, 470 MB"}, ears ? nullptr : L"POBIERZ", ID_EARS, true);
         row(L + 16, y0 + 218, lw - 32, L"Przycisk rozmowy", {GREEN, g_btn.device ? L"Przypisany: przytrzymaj i mów" : L"Ctrl+Shift+F10: przytrzymaj i mów"}, L"ROZMOWA", ID_NAV + TALK, false);
         row(L + 16, y0 + 272, lw - 32, L"Układ overlayów", {GREEN, g_autoLayout ? L"Zmienia się sam z sesją" : LAYOUT_DEF[g_layout].label}, L"WYBIERZ", ID_NAV + OVER, false);
-        row(L + 16, y0 + 326, lw - 32, L"Wersja " LMU_WVERSION, g_updateReady ? Status{AMBER, L"Jest nowa wersja"} : Status{GREEN, g_autoUpdate ? L"Aktualizacje znajdują się same" : L"Aktualizacje sprawdzasz ręcznie"}, L"SPRAWDŹ", ID_UPDATE, false);
+        row(L + 16, y0 + 326, lw - 32, L"Wersja " LMU_WVERSION, g_updateFound ? Status{AMBER, L"Jest nowa wersja"} : Status{GREEN, g_autoUpdate ? L"Aktualizacje znajdują się same" : L"Aktualizacje sprawdzasz ręcznie"}, g_updateFound ? L"POBIERZ" : L"SPRAWDŹ", ID_UPDATE, g_updateFound);
         pace(L + lw + 12, y0, CW - lw - 12, 388);
     }
     // Wykres tempa: czasy okrazen tej sesji.
@@ -773,6 +795,7 @@ private:
         if (hit(W - 48, 0, 48, BAR, ID_LAPS + 91)) box(W - 48, 0, 48, BAR, 0, RGB(200, 40, 50));
         seg(W - 78, 20, W - 66, 20, 1.5f, WHITE); seg(W - 30, 13, W - 18, 25, 1.5f, WHITE); seg(W - 18, 13, W - 30, 25, 1.5f, WHITE);
         switch (page_) { case HOME: home(); break; case OVER: overlays(); break; case PLACE: screen(); break; case TALK: talk(); break; case VOICE: voice(); break; case BRAIN: brains(); break; default: settings(); }
+        status();
         if (ask_) question();
         GdiFlush();
     }
@@ -781,7 +804,7 @@ private:
         unsigned long long h = 1469598103934665603ULL;
         const auto add = [&h](unsigned long long v) { h = (h ^ v) * 1099511628211ULL; };
         add(g_live); add(gameRunning()); add(g_talk + 2); add(g_turnN); add(g_turnAt); add(g_aiError.size()); add(g_aiMode); add(g_aiModel); add(plan + 2); add(g_layout); add(g_btn.device * 1000 + g_btn.button);
-        add(g_btn.learning); add(g_updateReady); add(g_ai.planMs); add(g_ai.voiceInstalled()); add(g_ai.earsInstalled()); add(g_edit);
+        add(g_btn.learning); add(g_updateFound); add(g_update.phase); add(g_update.percent); add(GetTickCount64() < noteUntil_); add(g_ai.planMs); add(g_ai.voiceInstalled()); add(g_ai.earsInstalled()); add(g_edit);
         if (page_ == HOME) { add(g_laps.size()); add(g_data.v.classPlace); add(g_data.v.lap); }
         return h;
     }

@@ -14,6 +14,8 @@ public:
     int testPort = 0;                // tylko do testow: http://127.0.0.1:port
     Release found;                   // wazne po NEWER
     std::wstring file;               // wazne po READY
+    enum Phase : LONG { IDLE, CHECKING, LOADING };
+    volatile LONG phase = IDLE, percent = 0;   // do pokazania postepu
     bool asked = false;              // sprawdzenie na zyczenie: pokaz tez "masz najnowsza"
 
     bool check(bool byUser) { return start(false, byUser); }
@@ -23,21 +25,22 @@ private:
     volatile LONG busy_ = 0; bool get_ = false;
     bool start(bool get, bool byUser) {
         if (InterlockedCompareExchange(&busy_, 1, 0)) return false;
-        get_ = get; asked = byUser;
+        get_ = get; asked = byUser; percent = 0; phase = get ? LOADING : CHECKING;
         const HANDLE t = CreateThread(nullptr, 256 * 1024, run, this, STACK_SIZE_PARAM_IS_A_RESERVATION, nullptr);
-        if (!t) { busy_ = 0; return false; }
+        if (!t) { phase = IDLE; busy_ = 0; return false; }
         CloseHandle(t);
         return true;
     }
     static DWORD WINAPI run(void* self) {
         auto* u = (Updater*)self;
         const Event e = u->get_ ? u->fetch() : u->look();
+        u->phase = IDLE;
         InterlockedExchange(&u->busy_, 0);
         PostMessageW(u->notify, u->msg, e, 0);
         return 0;
     }
     // Pobiera adres do pamieci albo do pliku; przekierowania obsluguje WinHTTP (tylko https -> https).
-    bool http(const std::wstring& url, std::string* mem, HANDLE out, std::string* hash) const {
+    bool http(const std::wstring& url, std::string* mem, HANDLE out, std::string* hash) {
         wchar_t host[256] = {}, path[2048] = {}; URL_COMPONENTS c{}; c.dwStructSize = sizeof c;
         c.lpszHostName = host; c.dwHostNameLength = 255; c.lpszUrlPath = path; c.dwUrlPathLength = 2047;
         if (!WinHttpCrackUrl(url.c_str(), 0, 0, &c)) return false;
@@ -53,11 +56,14 @@ private:
             DWORD status = 0, sz = sizeof status, got = 0, put = 0; char b[32768];
             WinHttpQueryHeaders(req, WINHTTP_QUERY_STATUS_CODE | WINHTTP_QUERY_FLAG_NUMBER, nullptr, &status, &sz, nullptr);
             ok = status == 200;
+            DWORD size = 0; sz = sizeof size;
+            WinHttpQueryHeaders(req, WINHTTP_QUERY_CONTENT_LENGTH | WINHTTP_QUERY_FLAG_NUMBER, nullptr, &size, &sz, nullptr);
             if (hash) { BCryptOpenAlgorithmProvider(&alg, BCRYPT_SHA256_ALGORITHM, nullptr, 0); BCryptCreateHash(alg, &hs, nullptr, 0, nullptr, 0, 0); }
             for (size_t total = 0; ok && total < 400u * 1024 * 1024;) {
                 if (!WinHttpReadData(req, b, sizeof b, &got)) { ok = false; break; }
                 if (!got) break;
                 total += got;
+                if (size) percent = (LONG)(total * 100 / size);
                 if (mem) { mem->append(b, got); ok = mem->size() < 4 * 1024 * 1024; }
                 if (out) ok = WriteFile(out, b, got, &put, nullptr) && put == got;
                 if (hs) BCryptHashData(hs, (PUCHAR)b, got, 0);
