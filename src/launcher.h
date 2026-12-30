@@ -319,15 +319,14 @@ private:
     float text(float x, float y, float w, float h, F f, COLORREF c, const wchar_t* t, UINT how = DT_SINGLELINE | DT_VCENTER | DT_END_ELLIPSIS) {
         RECT r{X(x), X(y), X(x + w), X(y + h)};
         SelectObject(dc_, font_[f]); SetTextCharacterExtra(dc_, gap_[f]); SetTextColor(dc_, c);
+        if (gap_[f] && !(how & (DT_WORDBREAK | DT_CALCRECT))) { spacedText(dc_, t, r, how, gap_[f]); return h; }
         if (!(how & (DT_END_ELLIPSIS | DT_WORDBREAK | DT_CALCRECT))) how |= DT_NOCLIP;  // krotki napis nigdy nie jest ucinany
         DrawTextW(dc_, t, -1, &r, how | DT_NOPREFIX);
         return (float)((r.bottom - r.top) / k_);
     }
-    // Mierzy ta sama funkcja, ktora potem pisze: inne licza odstepy miedzy literami inaczej i napisy sie ucinaly.
     float wide(F f, const wchar_t* t) const {
-        RECT r{}; SelectObject(dc_, font_[f]); SetTextCharacterExtra(dc_, gap_[f]);
-        DrawTextW(dc_, t, -1, &r, DT_SINGLELINE | DT_NOPREFIX | DT_CALCRECT);
-        return (float)(r.right / k_);
+        SelectObject(dc_, font_[f]); SetTextCharacterExtra(dc_, gap_[f]);
+        return (float)(spacedWidth(dc_, t, (int)wcslen(t), gap_[f]) / k_);
     }
     float tall(F f, const wchar_t* t, float w) { return text(0, 0, w, 10, f, 0, t, DT_WORDBREAK | DT_CALCRECT); }
     bool hit(float x, float y, float w, float h, int id) { hits_.push_back({x, y, w, h, id}); return hover_ == id; }

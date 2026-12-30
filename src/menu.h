@@ -46,6 +46,7 @@ public:
         RECT r{}, q{}; DrawTextW(dc, it.text.c_str(), -1, &r, DT_SINGLELINE | DT_NOPREFIX | DT_CALCRECT);
         if (!it.key.empty()) DrawTextW(dc, it.key.c_str(), -1, &q, DT_SINGLELINE | DT_NOPREFIX | DT_CALCRECT);
         SelectObject(dc, old); ReleaseDC(nullptr, dc);
+        if (it.flags & HEAD) r.right += (int)it.text.size() * X(1);  // DrawText nie dolicza odstepow miedzy literami
         s.itemWidth = X(44) + r.right + (q.right ? q.right + X(26) : 0) + X(it.popup ? 30 : 14); s.itemHeight = X(it.flags & HEAD ? 30 : 31);
     }
     void draw(const DRAWITEMSTRUCT& s) const {

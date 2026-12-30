@@ -17,6 +17,16 @@ function Zrzut($nazwa) {
         $b.Save("$pwd\zrzuty\$nazwa.png"); Write-Host "zrzut $nazwa $($r.Width)x$($r.Height)"
     } catch { Write-Host "bez zrzutu: $_" }
 }
+# Pomniejszony zrzut wprost do dziennika: jedyny sposob, zeby obejrzec prawdziwy Windows bez pobierania zalacznikow.
+function DoDziennika($nazwa) {
+    try {
+        $b = New-Object System.Drawing.Bitmap "$pwd\zrzuty\$nazwa.png"; $m = New-Object System.IO.MemoryStream
+        $c = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object MimeType -eq 'image/jpeg'
+        $e = New-Object System.Drawing.Imaging.EncoderParameters 1; $e.Param[0] = New-Object System.Drawing.Imaging.EncoderParameter ([System.Drawing.Imaging.Encoder]::Quality, [long]70)
+        $b.Save($m, $c, $e); $t = [Convert]::ToBase64String($m.ToArray())
+        for ($i = 0; $i -lt $t.Length; $i += 4000) { Write-Host "OBRAZ $nazwa $($t.Substring($i, [Math]::Min(4000, $t.Length - $i)))" }
+    } catch { Write-Host "bez obrazu: $_" }
+}
 function Dziala { $p = Get-Process LMU-Overlay -ErrorAction SilentlyContinue; if (-not $p) { throw 'overlay nie dziala' }; $p }
 
 function Zamknij {
@@ -38,7 +48,7 @@ function Polecenie($id) { $null = [W.U]::PostMessage($glowne, 0x111, [IntPtr]$id
 function Nazwa($t) { $l = [W.U]::FindWindow('LMUOverlayLauncher', 'LMU Overlay'); $null = [W.U]::SendMessage([W.U]::FindWindowEx($l, [IntPtr]::Zero, 'Edit', [NullString]::Value), 0xC, [IntPtr]::Zero, $t) }
 function Paliwo($plik) { $w = 0; foreach ($l in Get-Content $plik) { if ($l -match '^\[') { $w = $l -eq '[race.fuel]' } elseif ($w -and $l -match '^enabled=(\d)') { return $matches[1] } }; throw "brak panelu w $plik" }
 $s = [string][char]0x15B; $domyslny = "$dir\profile\Domy${s}lny.ini"; $nocny = "$dir\profile\Nocny wy${s}cig.ini"
-Polecenie 345; Nazwa "Nocny wy${s}cig"; Zrzut 'nowy-profil'; Polecenie 349
+Polecenie 345; Nazwa "Nocny wy${s}cig"; Zrzut 'nowy-profil'; DoDziennika 'strona1'; DoDziennika 'strona2'; DoDziennika 'nowy-profil'; Polecenie 349
 if (-not (Test-Path $domyslny) -or -not (Test-Path $nocny)) { Get-ChildItem "$dir\profile" | Out-Host; throw 'profil sie nie zapisal' }
 Polecenie 106; Polecenie 320
 if ((Paliwo $nocny) -ne 0 -or (Paliwo $domyslny) -ne 1 -or (Paliwo "$dir\LMU-Overlay.ini") -ne 1) { throw 'profile sie pomieszaly' }
@@ -78,7 +88,7 @@ if (Launcher) { throw 'launcher otworzyl sie mimo /tray' }
 $gra = Start-Process '.\Le Mans Ultimate.exe' '24 1' -PassThru
 Start-Sleep 5; $a = (Dziala).TotalProcessorTime.TotalSeconds; Start-Sleep 12; $p = Dziala
 Write-Host ("CPU overlaya: {0:n1}% jednego rdzenia, pamiec {1:n0} MB" -f (($p.TotalProcessorTime.TotalSeconds - $a) / 12 * 100), ($p.WorkingSet64 / 1MB))
-Zrzut 'jazda'; $gra.WaitForExit()
+Zrzut 'jazda'; DoDziennika 'jazda'; $gra.WaitForExit()
 $log = Get-Content "$dir\voice.log" -Encoding UTF8; $log | Write-Host
 if (-not ($log -match 'Auto po prawej')) { throw 'inzynier milczy' }
 Zamknij

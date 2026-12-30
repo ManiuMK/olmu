@@ -121,6 +121,22 @@ struct Scene {
     }
 };
 
+// Napis z odstepami miedzy literami. DrawText rysuje odstepy, ale nie dolicza ich przy wyrownaniu i ucinaniu
+// (sprawdzone na Windowsie), wiec polozenie liczymy sami. `gap` musi byc juz ustawiony w `dc`.
+inline int spacedWidth(HDC dc, const wchar_t* t, int n, int gap) { SIZE s{}; GetTextExtentPoint32W(dc, t, n, &s); return n > 0 ? s.cx - gap : 0; }
+inline void spacedText(HDC dc, const wchar_t* t, const RECT& r, UINT how, int gap) {
+    int n = (int)wcslen(t), w = spacedWidth(dc, t, n, gap); const int room = r.right - r.left;
+    wchar_t cut[96];
+    if ((how & DT_END_ELLIPSIS) && w > room && n > 1) {
+        if (n > 94) n = 94;
+        do { wcsncpy(cut, t, --n); cut[n] = L'\u2026'; cut[n + 1] = 0; w = spacedWidth(dc, cut, n + 1, gap); } while (n > 1 && w > room);
+        t = cut; n++;
+    }
+    TEXTMETRICW m; GetTextMetricsW(dc, &m);
+    const int x = how & DT_RIGHT ? r.right - w : how & DT_CENTER ? r.left + (room - w) / 2 : r.left, y = how & DT_VCENTER ? r.top + (r.bottom - r.top - m.tmHeight) / 2 : r.top;
+    ExtTextOutW(dc, x, y, 0, nullptr, t, n, nullptr);
+}
+
 class Canvas {
 public:
     ~Canvas() { release(true); }
@@ -170,8 +186,10 @@ public:
             if (o.kind != Op::TEXT_) continue;
             RECT r{X(o.x), X(o.y), X(o.x + o.w), X(o.y + o.h)};
             SelectObject(dc_, font_[o.font]);
-            SetTextCharacterExtra(dc_, (int)(FONTS[o.font].spacing * k_ + 0.5));
+            const int gap = (int)(FONTS[o.font].spacing * k_ + 0.5);
+            SetTextCharacterExtra(dc_, gap);
             SetTextColor(dc_, o.c);
+            if (gap) { spacedText(dc_, o.text, r, DT_VCENTER | o.align, gap); continue; }
             DrawTextW(dc_, o.text, -1, &r, DT_SINGLELINE | DT_VCENTER | DT_NOPREFIX | (o.align & A_CUT ? 0 : DT_NOCLIP) | o.align);
         }
         GdiFlush();

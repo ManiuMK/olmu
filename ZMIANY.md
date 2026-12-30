@@ -1,5 +1,9 @@
 # Zmiany
 
+## 2.6.1
+
+- Poprawione położenie napisów wersalikami w launcherze i overlayach: na Windowsie były przesunięte w prawo, a długie wystawały z przycisków (błąd poprawki z 2.4.1).
+
 ## 2.6.0
 
 - Profile: cały zestaw overlayów (co jest włączone, położenia, rozmiary, szerokości i kolory) pod własną nazwą. Przełącza się je na stronach `Overlaye` i `Układ ekranu` albo w menu pod prawym przyciskiem. Zmiany zapisują się same w aktywnym profilu.
