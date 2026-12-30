@@ -16,7 +16,7 @@ constexpr struct { const wchar_t *host, *path, *keyFile; const char* env; } SERV
     {L"api.groq.com", L"/openai/v1/chat/completions", L"groq.key", "GROQ_API_KEY"},
     {L"", L"", L"", ""}};
 // `alt` to zapytanie do drugiego modelu, gdy pierwszy wyczerpal limit albo zostal wycofany; puste = brak.
-struct AiJob { Provider provider = CLAUDE; std::string body, alt; bool fallbackHeader = false; bool wholeSystem = false, check = false;  // check: tylko sprawdz Claude Code
+struct AiJob { Provider provider = CLAUDE; std::string body, alt; bool fallbackHeader = false; bool wholeSystem = false, check = false; const char *model = "opus", *model2 = "sonnet";  // check: tylko sprawdz Claude Code
                std::vector<int16_t> mic;   // zamiast pytania do AI: rozpoznaj mowe
                std::string say; };         // albo tylko przeczytaj ten tekst
 
@@ -28,8 +28,11 @@ public:
     int testPort = 0;                // tylko do testow: http://127.0.0.1:port zamiast prawdziwego API
     HWND notify = nullptr; UINT msg = 0;
 
+    const char* volatile planUsed = nullptr;  // ktory model z abonamentu odpowiedzial ostatnio
+    volatile LONG planMs = 0;                 // i ile to trwalo
     std::string lastError;           // ostatni powod niepowodzenia, do pokazania w menu; pisze watek AI przed wyslaniem wyniku
 
+    void retryAll() { planMissing_ = nullptr; planUsed = nullptr; }  // po recznym wyborze modelu probujemy od nowa
     bool busy() const { return InterlockedCompareExchange(&busy_, 0, 0) != 0; }
     bool voiceInstalled() const { return GetFileAttributesW(path(L"ai\\glos.exe").c_str()) != INVALID_FILE_ATTRIBUTES && GetFileAttributesW(path(L"ai\\glos\\voice.bin").c_str()) != INVALID_FILE_ATTRIBUTES; }
 
@@ -76,7 +79,7 @@ public:
 private:
     mutable volatile LONG busy_ = 0;
     bool warm_ = false;
-    AiJob job_ai_; int planModel_ = 0;
+    AiJob job_ai_; const char* volatile planMissing_ = nullptr;
     HANDLE thread_ = nullptr, wake_ = nullptr;
 
     std::wstring path(const wchar_t* f) const { return std::wstring(dir) + f; }
@@ -170,14 +173,19 @@ private:
         if (rf == INVALID_HANDLE_VALUE) return OFFLINE;
         const char* rules = job_ai_.wholeSystem ? chat::rules() : banter::rules();
         WriteFile(rf, rules, (DWORD)strlen(rules), &n, nullptr); CloseHandle(rf);
-        // Opus nie w kazdym planie jest dostepny: wtedy probujemy Sonneta i zapamietujemy, co dziala.
-        static const wchar_t* const MODEL[] = {L"opus", L"sonnet"};
-        for (int k = planModel_; k < 2; k++) {
+        // Opus nie w kazdym planie jest dostepny: wtedy pytamy drugi model i zapamietujemy, ktorego nie ma.
+        for (const char* m : {job_ai_.model, job_ai_.model2}) {
+            if (planMissing_ && !strcmp(m, planMissing_)) continue;
+            const ULONGLONG t0 = GetTickCount64();
             std::string r;
-            const std::wstring args = std::wstring(L"-p --model ") + MODEL[k] + L" --effort low --tools \"\" --system-prompt-file zasady.txt --strict-mcp-config --no-session-persistence --output-format json";
+            const std::wstring args = std::wstring(L"-p --model ") + std::wstring(m, m + strlen(m)) + L" --effort low --tools \"\" --system-prompt-file zasady.txt --strict-mcp-config --no-session-persistence --output-format json";
             const bool ran = runClaude(exe, args.c_str(), job_ai_.body, 60, r);
             text = banter::planReply(r.data(), r.size());
-            if (!text.empty()) { planModel_ = k; return OK; }
+            if (!text.empty()) {
+                if (m != job_ai_.model && !planMissing_) planMissing_ = job_ai_.model;
+                planMs = (LONG)(GetTickCount64() - t0); planUsed = m;
+                return OK;
+            }
             lastError = ran ? banter::planError(r.data(), r.size()) : "Claude Code nie odpowiedzial w ciagu minuty.";
         }
         return NO_PLAN;

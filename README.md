@@ -96,7 +96,7 @@ Potem w menu `Głos i dźwięk -> Żywe AI` wybierz jedną z dróg i kliknij `Te
 
 - **Nagranie głosu nie opuszcza komputera**: mowę rozpoznaje program na miejscu, mikrofon działa tylko, gdy trzymasz przycisk.
   Do wybranego AI trafia sam tekst pytania i dane z gry (bez nazwisk, rywale mają tylko numery aut).
-- Odpowiada AI wybrane w `Żywe AI`; pamięta 4 ostatnie pytania. Najszybszy jest Groq, Claude z abonamentu odpowiada wolniej.
+- Odpowiada AI wybrane w `Żywe AI`; pamięta 4 ostatnie pytania. Najszybsze są Groq i Haiku; Opus z abonamentu jest mądrzejszy, ale wolniejszy.
 - **Bez AI** (wyłączone, limit, brak internetu) odpowiada z danych na proste pytania: paliwo, opony, boks, pogoda, uszkodzenia, auto z przodu i z tyłu, pozycja, czas.
 - Rozumienie mowy zajmuje ok. 900 MB pamięci RAM i wyłącza się po 5 minutach bez pytań. Karty graficznej nie używa.
 - W słuchawkach rozumie lepiej: z głośników mikrofon łapie dźwięk gry.

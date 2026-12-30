@@ -195,7 +195,9 @@ constexpr struct { Provider who; const char *id, *alt; const wchar_t* label; } M
     {CLAUDE, "claude-haiku-5-5", nullptr, L"Claude Haiku 5.5 (płatny, tani)"},
     {GROQ, "openai/gpt-oss-120b", "qwen/qwen3.8-27b", L"Groq GPT-OSS 120B (darmowy)"},
     {GROQ, "qwen/qwen3.8-27b", "openai/gpt-oss-120b", L"Groq Qwen 3.8 27B (darmowy)"},
-    {CLAUDE_PLAN, "opus", nullptr, L"Claude z Twojego abonamentu (Pro/Max, przez Claude Code)"}};
+    {CLAUDE_PLAN, "opus", "sonnet", L"Claude z abonamentu: Opus (najmądrzejszy)"},
+    {CLAUDE_PLAN, "sonnet", "haiku", L"Claude z abonamentu: Sonnet (pośredni)"},
+    {CLAUDE_PLAN, "haiku", "sonnet", L"Claude z abonamentu: Haiku (najszybszy)"}};
 constexpr int FREE_MODEL = 2;
 constexpr struct { int semitones; const wchar_t* label; } TONES[] = {{-2, L"Głęboki"}, {-1, L"Niski"}, {1, L"Domyślny"}, {2, L"Trochę wyższy"}, {3, L"Wysoki"}};
 
@@ -492,7 +494,7 @@ void askAi(const char* event, const Data& d) {
     const std::string f = banter::facts(d.v, d.t, d.info, safe);
     AiJob job;
     job.provider = m.who;
-    if (m.who == CLAUDE_PLAN) job.body = banter::userText(event, f, g_aiRecent, n);
+    if (m.who == CLAUDE_PLAN) { job.body = banter::userText(event, f, g_aiRecent, n); job.model = m.id; job.model2 = m.alt; }
     else if (m.who == GROQ) {
         job.body = banter::groqRequest(m.id, event, f, g_aiRecent, n);
         job.alt = banter::groqRequest(m.alt, event, f, g_aiRecent, n);
@@ -697,6 +699,7 @@ void talkAnswerLocally() {  // bez AI: odpowiedz prosto z danych
     g_talkWaitSaid = true;  // to trwa chwile, bez zapowiedzi
     if (g_ai.ask(job)) g_talk = TALK_THINK; else g_talk = TALK_IDLE;
 }
+bool talkUsesAi() { return g_ai.hasKey(MODELS[g_aiModel].who) && !(g_aiMode == AI_OFF && g_aiOffByUser); }
 void talkThink() {
     const Data& d = talkData();
     const auto& m = MODELS[g_aiModel];
@@ -712,7 +715,7 @@ void talkThink() {
     const std::string f = chat::facts(d.v, d.t, d.info, cls, talkExtra(d));
     AiJob job;
     job.provider = m.who;
-    if (m.who == CLAUDE_PLAN) { job.body = chat::plan(g_turns, g_turnN, f, g_talkAsk); job.wholeSystem = true; }
+    if (m.who == CLAUDE_PLAN) { job.body = chat::plan(g_turns, g_turnN, f, g_talkAsk); job.wholeSystem = true; job.model = m.id; job.model2 = m.alt; }
     else if (m.who == GROQ) { job.body = chat::groq(m.id, g_turns, g_turnN, f, g_talkAsk); job.alt = chat::groq(m.alt, g_turns, g_turnN, f, g_talkAsk); }
     else { job.body = chat::claude(m.id, g_turns, g_turnN, f, g_talkAsk); job.fallbackHeader = banter::hasFallback(m.id); }
     g_talkAt = now;
@@ -767,7 +770,7 @@ void talkTick() {
         if (g_talk == TALK_IDLE) sayClip(L"Nie słyszę cię, powtórz.");
     }
     if (g_talk == TALK_HEAR && !g_talkPcm.empty()) { AiJob j; j.mic = g_talkPcm; if (g_ai.ask(j)) g_talkPcm.clear(); }
-    if ((g_talk == TALK_THINK || g_talk == TALK_HEAR) && !g_talkWaitSaid && now - g_talkAt > 2500) { g_talkWaitSaid = true; sayClip(L"Chwila, sprawdzam."); }
+    if ((g_talk == TALK_THINK || g_talk == TALK_HEAR) && !g_talkWaitSaid && now - g_talkAt > 2500) { g_talkWaitSaid = true; if (!talkUsesAi()) sayClip(L"Chwila, sprawdzam."); }  // AI odpowiada bez zapowiedzi
 }
 
 // ---------- aktualizacje ----------
@@ -1040,6 +1043,10 @@ void showMenu() {
     const bool brain = !g_aiOffByUser && g_ai.hasKey(MODELS[g_aiModel].who);
     std::wstring who = brain ? std::wstring(L"Odpowiada: ") + MODELS[g_aiModel].label : L"Odpowiada: tylko proste odpowiedzi z danych (AI wyłączone lub nieustawione)";
     AppendMenuW(ta, MF_GRAYED, 0, who.c_str());
+    if (const char* used = g_ai.planUsed; used && brain && MODELS[g_aiModel].who == CLAUDE_PLAN) {
+        wchar_t last[96]; _snwprintf(last, 96, L"Ostatnio: %hs, odpowiedź po %.1f s", used, g_ai.planMs / 1000.0); last[95] = 0;
+        AppendMenuW(ta, MF_GRAYED, 0, last);
+    }
     if (!g_aiError.empty()) AppendMenuW(ta, 0, ID_AIERR, L"Pokaż ostatni błąd AI...");
     AppendMenuW(ta, 0, ID_LEARN, L"Przypisz przycisk (kierownica lub klawiatura)...");
     AppendMenuW(ta, g_btn.device ? 0 : MF_GRAYED, ID_UNLEARN, L"Usuń przypisany przycisk");
@@ -1094,7 +1101,7 @@ void command(int id) {
         if (g_aiMode != AI_OFF && !g_ai.voiceInstalled()) { onAi(LiveAi::NO_VOICE, nullptr); }
     }
     else if (id >= ID_MODEL && id < ID_MODEL + (int)ARRAYSIZE(MODELS)) {
-        g_aiModel = id - ID_MODEL; g_aiPause = 0; g_aiOffByUser = false;
+        g_aiModel = id - ID_MODEL; g_aiPause = 0; g_ai.retryAll(); g_aiOffByUser = false;
         if (g_aiMode == AI_OFF && g_ai.hasKey(MODELS[g_aiModel].who)) g_aiMode = AI_KEY;  // wybrany i gotowy = wlaczony
         else if (g_aiMode == AI_OFF && MODELS[g_aiModel].who != CLAUDE_PLAN) keyDialog();
         if (g_aiMode != AI_OFF && !g_ai.hasKey(MODELS[g_aiModel].who) && !keyDialog()) g_aiMode = AI_OFF;

@@ -1,5 +1,11 @@
 # Zmiany
 
+## 1.0.2
+
+- W rozmowie z AI inżynier nie mówi już „Chwila, sprawdzam”.
+- Do wyboru trzy modele Claude z abonamentu: Opus (najmądrzejszy), Sonnet i Haiku (najszybszy).
+- Menu `Rozmowa z inżynierem` pokazuje, który model odpowiedział ostatnio i ile to trwało.
+
 ## 1.0.1
 
 - Logowanie do Claude jednym kliknięciem: `Żywe AI -> Zaloguj do Claude`, bez wpisywania poleceń w terminalu.
