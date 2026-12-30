@@ -19,7 +19,7 @@ struct Data {  // wszystko, czego potrzebuja panele
     View v;
     LMUVehicleTelemetry t;       // biezaca telemetria gracza
     LMUScoringInfo info;
-    const LMUVehicleScoring* veh; int count;
+    const LMUVehicleScoring* veh; const CarX* x; int count;
     Cue cue; Rest rest; Trace trace; Radar radar; TrackMap map;
     bool blink;
     const wchar_t* layoutName;   // nazwa edytowanego ukladu (podpowiedz w trybie ustawiania)
@@ -56,228 +56,256 @@ inline void carNumber(const LMUVehicleScoring& c, wchar_t (&out)[8]) {  // "AF C
     out[n > 1 ? n : 0] = 0;
 }
 struct ClassLook { COLORREF color; const wchar_t* name; };
-inline ClassLook classLook(const char* c) {
-    if (!strncmp(c, "Hyper", 5)) return {RGB(224, 32, 48), L"HYPERCAR"};
-    if (!strncmp(c, "LMP2", 4)) return {RGB(34, 104, 232), L"LMP2"};
-    if (!strncmp(c, "LMP3", 4)) return {RGB(140, 58, 206), L"LMP3"};
-    if (!strncmp(c, "GTE", 3)) return {RGB(232, 120, 20), L"LMGTE"};
-    if (!strncmp(c, "GT3", 3) || !strncmp(c, "LMGT3", 5)) return {RGB(14, 146, 84), L"LMGT3"};
-    return {RGB(100, 108, 122), L"KLASA"};
+inline ClassLook classLook(const char* c) {  // kolory klas takie jak w grze
+    if (!strncmp(c, "Hyper", 5)) return {RGB(226, 62, 70), L"HYPERCAR"};
+    if (!strncmp(c, "LMP2", 4)) return {RGB(66, 140, 246), L"LMP2"};
+    if (!strncmp(c, "LMP3", 4)) return {RGB(152, 86, 236), L"LMP3"};
+    if (!strncmp(c, "GTE", 3)) return {RGB(232, 146, 44), L"LMGTE"};
+    if (!strncmp(c, "GT3", 3) || !strncmp(c, "LMGT3", 5)) return {RGB(232, 146, 44), L"LMGT3"};
+    return {RGB(104, 112, 126), L"KLASA"};
 }
-inline void classBadge(Scene& s, float x, float y, const LMUVehicleScoring& c, int place) {
-    s.rect(x, y, 28, 18, classLook(c.mVehicleClass).color, 4);
-    s.text(x, y, 28, 18, F_TEXT, A_CENTER, WHITE, L"%d", place);
+inline const CarX& carX(const Data& d, const LMUVehicleScoring* c) {
+    static const CarX none{255, 0, {}};
+    return d.x && c >= d.veh && c < d.veh + d.count ? d.x[c - d.veh] : none;
+}
+inline COLORREF veColor(double ve) { return ve < 0.08 ? RED : ve < 0.2 ? AMBER : DIM; }
+// Poczatek wiersza z autem: miejsce, numer w kolorze klasy, skrot marki.
+inline void carHead(Scene& s, const Data& d, const LMUVehicleScoring& c, float y, float h, int place, bool me) {
+    wchar_t num[8]; carNumber(c, num);
+    const CarX& x = carX(d, &c);
+    s.text(6, y, 24, h, F_TEXT, A_RIGHT, WHITE, L"%d", place);
+    s.rect(38, y + (h - 18) / 2, 36, 18, me ? WHITE : classLook(c.mVehicleClass).color, 4, me ? 60 : 255);
+    s.text(38, y + (h - 18) / 2, 36, 18, F_TEXT, A_CENTER, WHITE, L"%ls", num[0] ? num + 1 : L"–");
+    s.text(79, y, 32, h, F_TITLE, A_CENTER, me ? WHITE : DIM, L"%hs", x.brand);
+}
+// Kara, boks albo rezygnacja: zwraca szerokosc zajeta z prawej.
+inline float carTag(Scene& s, const LMUVehicleScoring& c, float right, float y, float h) {
+    const wchar_t* t = c.mFinishStatus >= 2 ? L"DNF" : c.mInGarageStall ? L"GAR" : c.mInPits ? L"PIT" : nullptr;
+    wchar_t b[8];
+    if (!t && c.mNumPenalties > 0) { _snwprintf(b, 8, c.mNumPenalties > 1 ? L"KARA %d" : L"KARA", c.mNumPenalties); b[7] = 0; }
+    else if (!t) return 0;
+    const float w = t ? 30.f : c.mNumPenalties > 1 ? 50.f : 40.f;
+    s.chip(right - w, y + (h - 16) / 2, w, 16, t && t[0] != L'P' ? LINE : AMBER, t && t[0] != L'P' ? DIM : BLACK, F_TITLE, t ? t : b);
+    return w + 4;
+}
+inline void energy(Scene& s, float x, float y, float h, double ve, bool me) {
+    if (ve <= 0) { s.text(x, y, 46, h, F_SMALL, A_RIGHT, FAINT, L"–"); return; }
+    const COLORREF c = me ? WHITE : veColor(ve);
+    s.bolt(x + 4, y + h / 2 - 5, c); s.text(x + 8, y, 38, h, F_SMALL, A_RIGHT, c, L"%.0f%%", ve * 100);
+}
+inline void valueRow(Scene& s, float y, const wchar_t* l, COLORREF c, const wchar_t* v) {
+    s.text(14, y, 130, 22, F_SMALL, A_LEFT, DIM, L"%ls", l); s.text(100, y, s.w - 114, 22, F_TEXT, A_RIGHT, c, L"%ls", v);
 }
 
-// ---------- glowny ----------
-inline void buildMain(Scene& s, const Data& d) {
+// ---------- sesja ----------
+inline void buildSession(Scene& s, const Data& d) {
     const View& v = d.v;
-    s.reset(380, 118);
-    s.text(14, 7, 90, 15, F_TITLE, A_LEFT, DIM, v.classCars < v.cars ? L"KLASA" : L"POZYCJA");
-    s.text(14, 20, 100, 38, F_BIG, A_LEFT, WHITE, L"P%d", v.classPlace);
-    if (v.classCars < v.cars) s.text(14, 57, 100, 16, F_SMALL, A_LEFT, DIM, L"ogólnie P%d / %d", v.place, v.cars);
-    else s.text(14, 57, 100, 16, F_SMALL, A_LEFT, DIM, L"z %d aut", v.cars);
-
-    s.text(120, 7, 140, 15, F_TITLE, A_CENTER, DIM, L"DELTA");
-    s.rect(120, 60, 140, 8, LINE, 4);
-    if (v.hasDelta) {
-        const double x = clampd(v.delta, -99.99, 99.99);
-        const COLORREF c = x <= -0.005 ? GREEN : x >= 0.005 ? RED : WHITE;
-        s.text(120, 20, 140, 38, F_BIG, A_CENTER, c, L"%+.2f", x);
-        const float w = (float)(clampd(std::fabs(x), 0, 1.5) / 1.5 * 70);
-        if (w >= 1) s.rect(x < 0 ? 190 : 190 - w, 60, w, 8, c, 4);
-        s.rect(189, 57, 2, 14, WHITE);
-    } else {
-        s.text(120, 20, 140, 38, F_BIG, A_CENTER, FAINT, L"–.––");
-        s.rect(189, 57, 2, 14, FAINT);
-    }
-
+    s.reset(500, 66);
+    const auto cell = [&](float x, const wchar_t* l) { s.text(x, 9, 110, 16, F_TITLE, A_LEFT, DIM, L"%ls", l); };
+    cell(16, d.info.mSession >= 10 ? L"WYŚCIG" : d.info.mSession >= 5 && d.info.mSession <= 8 ? L"KWALIFIK." : L"TRENING");
     if (v.timeLeft >= 0) {
         const int t = (int)v.timeLeft;
-        s.text(266, 7, 100, 15, F_TITLE, A_RIGHT, DIM, L"DO KOŃCA");
-        if (t >= 3600) s.text(256, 20, 110, 38, F_BIG, A_RIGHT, WHITE, L"%d:%02d", t / 3600, t / 60 % 60);
-        else s.text(256, 20, 110, 38, F_BIG, A_RIGHT, t < 300 ? AMBER : WHITE, L"%02d:%02d", t / 60, t % 60);
-        s.text(266, 57, 100, 16, F_SMALL, A_RIGHT, DIM, t >= 3600 ? L"godz  ·  okr. %d" : L"okrążenie %d", v.lap);
-    } else {
-        s.text(266, 7, 100, 15, F_TITLE, A_RIGHT, DIM, L"OKRĄŻENIE");
-        if (v.maxLaps) s.text(256, 20, 110, 38, F_BIG, A_RIGHT, WHITE, L"%d/%d", v.lap < v.maxLaps ? v.lap : v.maxLaps, v.maxLaps);
-        else s.text(256, 20, 110, 38, F_BIG, A_RIGHT, WHITE, L"%d", v.lap);
-    }
+        if (t >= 3600) s.text(16, 26, 90, 30, F_MID, A_LEFT, WHITE, L"%d:%02d:%02d", t / 3600, t / 60 % 60, t % 60);
+        else s.text(16, 26, 90, 30, F_MID, A_LEFT, t < 300 ? AMBER : WHITE, L"%02d:%02d", t / 60, t % 60);
+    } else s.text(16, 26, 90, 30, F_MID, A_LEFT, WHITE, L"%d okr.", v.maxLaps ? v.maxLaps : 0);
+    const LMUVehicleScoring* me = v.rel[REL_SIDE].car;
+    const ClassLook look = classLook(me ? me->mVehicleClass : "");
+    s.dot(112, 17.5f, 8, look.color); s.text(120, 9, 90, 16, F_TITLE, A_LEFT, DIM, L"%ls", look.name);
+    s.text(107, 26, 40, 30, F_MID, A_LEFT, WHITE, L"P%d", v.classPlace); s.text(v.classPlace > 9 ? 146.f : 134.f, 28, 40, 28, F_SMALL, A_LEFT, DIM, L"/ %d", v.classCars);
+    cell(212, L"OGÓLNIE"); s.text(212, 26, 70, 30, F_MID, A_LEFT, WHITE, L"P%d", v.place);
+    cell(290, L"OKRĄŻENIE");
+    s.text(290, 26, 40, 30, F_MID, A_LEFT, WHITE, L"%d", v.lap);
+    if (v.maxLaps || v.lapsToGo > 0) s.text(v.lap > 99 ? 326.f : v.lap > 9 ? 316.f : 306.f, 28, 60, 28, F_SMALL, A_LEFT, DIM, v.maxLaps ? L"/ %d" : L"/ ~%d", v.maxLaps ? v.maxLaps : (int)std::ceil(v.lap - 1 + v.lapsToGo));
+    cell(384, L"LIMITY");
+    if (v.limitsMax > 0) s.text(384, 26, 50, 30, F_MID, A_LEFT, v.limits >= v.limitsMax - 1 ? RED : v.limits > 0 ? AMBER : WHITE, L"%.0f/%.0f", v.limits, v.limitsMax); else s.text(384, 26, 50, 30, F_MID, A_LEFT, FAINT, L"–");
+    cell(442, L"CZAS");
+    const int tod = (int)clampd(d.info.mTimeOfDay, 0, 86399);
+    s.text(442, 26, 50, 30, F_MID, A_LEFT, WHITE, L"%d:%02d", tod / 3600, tod / 60 % 60);
+}
 
-    // Dol: flaga lub kara, a gdy spokoj - czasy okrazen.
-    COLORREF bar = 0, ink = BLACK;
-    const wchar_t* msg = nullptr;
+// ---------- delta, flagi i kary ----------
+inline void buildMain(Scene& s, const Data& d) {
+    const View& v = d.v;
+    COLORREF bar = 0, ink = BLACK; const wchar_t* msg = nullptr;
     if (v.fcy) { bar = AMBER; msg = L"FULL COURSE YELLOW"; }
     else if (v.blue) { bar = BLUE; ink = WHITE; msg = L"NIEBIESKA FLAGA"; }
     else if (v.yellow) { bar = AMBER; msg = L"ŻÓŁTA FLAGA"; }
     else if (v.penalties > 0) { bar = RED; ink = WHITE; msg = L"MASZ KARĘ DO ODBYCIA"; }
-    if (msg) {
-        s.rect(8, 80, 364, 30, bar, 5);
-        s.text(8, 80, 364, 30, F_NUM, A_CENTER, ink, L"%ls", msg);
-        return;
-    }
-    const struct { const wchar_t* l; double t; COLORREF c; } col[3] = {
-        {L"OSTATNIE", v.last, WHITE}, {L"NAJLEPSZE", v.best, PURPLE}, {L"PRZEWIDYWANE", v.pred, v.pred > 0 && v.delta < 0 ? GREEN : WHITE}};
-    for (int i = 0; i < 3; i++) {
-        const float x = 8 + i * 122.f;
-        wchar_t b[16]; lapText(b, col[i].t);
-        s.rect(x, 78, 120, 33, WHITE, 5, 12);
-        s.text(x, 79, 120, 14, F_TITLE, A_CENTER, DIM, L"%ls", col[i].l);
-        s.text(x, 91, 120, 19, F_TEXT, A_CENTER, col[i].t > 0 ? col[i].c : FAINT, L"%ls", b);
-    }
+    s.reset(300, msg ? 140.f : 104.f);
+    wchar_t b[16];
+    s.title(L"DELTA DO NAJLEPSZEGO");
+    if (v.pred > 0) { lapText(b, v.pred); s.text(180, 7, 106, 20, F_SMALL, A_RIGHT, DIM, L"%ls", b); }
+    s.rect(14, 82, 272, 6, LINE, 3);
+    if (v.hasDelta) {
+        const double x = clampd(v.delta, -99.99, 99.99);
+        const COLORREF c = x <= -0.005 ? GREEN : x >= 0.005 ? RED : WHITE;
+        s.text(14, 32, 272, 44, F_BIG, A_CENTER, c, L"%+.2f", x);
+        const float w = (float)(clampd(std::fabs(x), 0, 1.5) / 1.5 * 135);
+        if (w >= 1) s.rect(x < 0 ? 150 - w : 150, 82, w, 6, c, 3);
+        s.rect(149, 78, 2, 14, WHITE);
+    } else { s.text(14, 32, 272, 44, F_BIG, A_CENTER, FAINT, L"–.––"); s.rect(149, 78, 2, 14, FAINT); }
+    if (msg) s.chip(8, 102, 284, 30, bar, ink, F_NUM, msg);
 }
 
 // ---------- pasek LIFT ----------
 inline void buildLift(Scene& s, const Data& d) {
     const Strategy& st = d.v.st;
-    s.reset(380, 46);
+    s.reset(360, 46);
     if (d.cue.state == CUE_LIFT || d.cue.state == CUE_COAST) {
         const bool lift = d.cue.state == CUE_LIFT;
-        s.rect(0, 0, 380, 46, lift ? RED : GREEN);
-        s.text(0, 0, 380, 46, F_BIG, A_CENTER, lift ? WHITE : BLACK, lift ? L"LIFT!" : L"TOCZ SIĘ");
+        s.rect(0, 0, 360, 46, lift ? RED : GREEN);
+        s.text(0, 0, 360, 45, F_BIG, A_CENTER, lift ? WHITE : BLACK, lift ? L"LIFT!" : L"TOCZ SIĘ");
     } else if (d.cue.state == CUE_SOON) {
-        s.rect(0, 0, 380, 46, AMBER);
-        s.text(0, 0, 380, 46, F_BIG, A_CENTER, BLACK, L"LIFT ZA %d m", d.cue.meters);
+        s.rect(0, 0, 360, 46, AMBER);
+        s.text(0, 0, 360, 45, F_BIG, A_CENTER, BLACK, L"LIFT ZA %d m", d.cue.meters);
     } else if (!st.lift) {  // widoczne tylko w trybie ustawiania
-        s.text(0, 0, 380, 46, F_TEXT, A_CENTER, DIM, L"Pasek LIFT (teraz nie trzeba)");
+        s.text(0, 0, 360, 46, F_TEXT, A_CENTER, DIM, L"Pasek LIFT (teraz nie trzeba)");
     } else {
-        if (st.liftM > 0) s.text(12, 4, 356, 22, F_NUM, A_CENTER, AMBER, L"LIFT %d m wcześniej", st.liftM);
-        else s.text(12, 4, 356, 22, F_NUM, A_CENTER, AMBER, L"LIFTUJ");
-        s.text(12, 25, 356, 16, F_SMALL, A_CENTER, DIM, L"oszczędź %.2f%ls na okr.", st.saving, st.liftVe ? L"%" : L" L");
+        if (st.liftM > 0) s.text(12, 4, 336, 21, F_NUM, A_CENTER, AMBER, L"LIFT %d m wcześniej", st.liftM);
+        else s.text(12, 4, 336, 21, F_NUM, A_CENTER, AMBER, L"LIFTUJ");
+        s.text(12, 25, 336, 16, F_SMALL, A_CENTER, DIM, L"oszczędź %.2f%ls na okr.", st.saving, st.liftVe ? L"%" : L" L");
     }
 }
 
 // ---------- klasyfikacja ----------
 inline void buildStandings(Scene& s, const Data& d) {
     const View& v = d.v;
-    s.reset(410, 30);
-    s.title(L"KLASYFIKACJA");
-    s.text(258, 5, 62, 19, F_TITLE, A_RIGHT, FAINT, v.race ? L"STRATA" : L"RÓŻNICA");
-    s.text(336, 5, 64, 19, F_TITLE, A_RIGHT, FAINT, v.race ? L"OSTATNIE" : L"NAJLEPSZE");
-    float y = 27;
-    int zebra = 0;
+    s.reset(600, 30);
+    float y = 8; int zebra = 0; wchar_t b[16], name[24];
     for (int i = 0; i < v.standN; i++) {
         const StandRow& r = v.stand[i];
-        const ClassLook look = classLook(r.car->mVehicleClass);
         if (r.header) {
+            const ClassLook look = classLook(r.car->mVehicleClass);
             if (i) y += 5;
-            s.grad(6, y, 398, 19, look.color, 200, look.color, 0, 4);
-            s.text(14, y, 120, 19, F_TITLE, A_LEFT, WHITE, L"%ls", look.name);
-            s.text(330, y, 68, 19, F_TITLE, A_RIGHT, DIM, L"%d AUT", r.count);
-            y += 21; zebra = 0;
+            s.dot(20, y + 11.5f, 10, look.color);
+            s.text(32, y, 90, 22, F_HEAD, A_LEFT, WHITE, L"%ls", look.name); s.text(118, y, 40, 22, F_SMALL, A_LEFT, FAINT, L"%d", r.count);
+            if (!i) {
+                s.text(392, y, 74, 22, F_TITLE, A_CENTER, FAINT, v.race ? L"OSTATNIE" : L"NAJLEPSZE");
+                s.text(468, y, 60, 22, F_TITLE, A_RIGHT, FAINT, L"STRATA"); s.text(530, y, 58, 22, F_TITLE, A_RIGHT, FAINT, L"ODSTĘP");
+            } else if (r.gap > 0) { lapText(b, r.gap); s.text(392, y, 74, 22, F_SMALL, A_CENTER, FAINT, L"%ls", b); }
+            y += 23; zebra = 0;
             continue;
         }
-        const LMUVehicleScoring& c = *r.car;
-        if (r.player) s.grad(6, y, 398, 23, g_accent, 110, g_accent, 14, 4);
-        else if (zebra++ & 1) s.rect(6, y, 398, 23, WHITE, 4, 9);
-        const bool out = c.mFinishStatus >= 2;
-        const COLORREF ink = out ? FAINT : WHITE;
-        classBadge(s, 10, y + 2.5f, c, r.classPlace);
-        wchar_t num[8], name[24], lap[16];
-        carNumber(c, num); driverName(c, name);
-        s.text(42, y, 34, 23, F_SMALL, A_LEFT, DIM, L"%ls", num);
-        s.text(78, y, 142, 23, F_TEXT, A_LEFT | A_CUT, ink, L"%ls", name);
-        if (out) s.text(222, y, 34, 23, F_SMALL, A_CENTER, FAINT, L"DNF");
-        else if (c.mInPits || c.mInGarageStall) s.pill(224, y + 4, 30, 15, AMBER, BLACK, F_TITLE, L"PIT");
-        else if (c.mNumPitstops > 0) s.text(222, y, 34, 23, F_SMALL, A_CENTER, FAINT, L"%d×", c.mNumPitstops);
-        if (r.classPlace == 1) s.text(258, y, 62, 23, F_SMALL, A_RIGHT, DIM, L"lider");
-        else if (r.lapsDown > 0) s.text(258, y, 62, 23, F_TEXT, A_RIGHT, ink, L"+%d okr.", r.lapsDown);
-        else if (r.gap > 0) s.text(258, y, 62, 23, F_TEXT, A_RIGHT, ink, r.gap < 100 ? L"+%.1f" : L"+%.0f", r.gap);
-        else s.text(258, y, 62, 23, F_TEXT, A_RIGHT, FAINT, L"–");
+        const LMUVehicleScoring& c = *r.car; const CarX& x = carX(d, &c);
+        const bool out = c.mFinishStatus >= 2, me = r.player;
+        if (me) s.rect(6, y, 588, 25, g_me, 5);
+        else if (zebra & 1) s.rect(6, y, 588, 25, WHITE, 5, 10);
+        zebra++;
+        carHead(s, d, c, y, 25, r.classPlace, me);
+        driverName(c, name);
+        const float tag = carTag(s, c, 296, y, 25);
+        s.text(116, y, 178 - tag, 25, F_TEXT, A_LEFT | A_CUT, out ? FAINT : WHITE, L"%ls", name);
+        if (r.gained) { const COLORREF g = me ? WHITE : r.gained > 0 ? GREEN : RED; s.arrow(306, y + 12.5f, r.gained > 0, g); s.text(311, y, 16, 25, F_SMALL, A_LEFT, g, L"%d", r.gained > 0 ? r.gained : -r.gained); }
+        s.tyre(337, y + 12.5f, x.comp);
+        energy(s, 349, y, 25, x.ve, me);
         const double t = v.race ? c.mLastLapTime : c.mBestLapTime;
-        lapText(lap, t);
-        const bool pb = v.race && t > 0 && t <= c.mBestLapTime + 5e-4;
-        s.text(336, y, 64, 23, F_TEXT, A_RIGHT, t <= 0 ? FAINT : r.classBest && (pb || !v.race) ? PURPLE : pb ? GREEN : DIM, L"%ls", lap);
-        y += 23;
+        lapText(b, t);
+        const bool pb = v.race && t > 0 && t <= c.mBestLapTime + 5e-4, top = r.classBest && t > 0 && (pb || !v.race);
+        if (top || pb) s.chip(400, y + 3.5f, 64, 18, top ? PURPLE : GREEN, WHITE, F_TEXT, b);
+        else s.text(400, y, 64, 25, F_SMALL, A_CENTER, t <= 0 ? FAINT : me ? WHITE : DIM, L"%ls", b);
+        const COLORREF ink = out ? FAINT : WHITE;
+        if (r.classPlace == 1) s.text(468, y, 60, 25, F_SMALL, A_RIGHT, me ? WHITE : DIM, L"lider");
+        else if (r.lapsDown > 0) s.text(468, y, 60, 25, F_TEXT, A_RIGHT, ink, L"+%d okr.", r.lapsDown);
+        else if (r.gap > 0) s.text(468, y, 60, 25, F_TEXT, A_RIGHT, ink, r.gap < 100 ? L"+%.1f" : L"+%.0f", r.gap);
+        else s.text(468, y, 60, 25, F_TEXT, A_RIGHT, FAINT, L"–");
+        if (r.interval > 0) s.text(530, y, 58, 25, F_SMALL, A_RIGHT, me ? WHITE : r.interval < 1 ? AMBER : DIM, L"+%.1f", r.interval);
+        y += 25;
     }
-    s.h = y + 7;
+    s.h = y + 8;
 }
 
 // ---------- auta w poblizu ----------
 inline void buildRelative(Scene& s, const Data& d) {
     const View& v = d.v;
-    s.reset(410, REL_SIDE * 2 * 26 + 26 + 10);
+    s.reset(440, REL_SIDE * 2 * 27 + 27 + 14);
+    wchar_t name[24];
     for (int i = 0; i < REL_SIDE * 2 + 1; i++) {
         const RelRow& r = v.rel[i];
-        const float y = 5 + i * 26.f;
-        if (r.player) s.grad(6, y, 398, 25, g_accent, 110, g_accent, 14, 4);
-        else if (i & 1) s.rect(6, y, 398, 25, WHITE, 4, 9);
+        const float y = 7 + i * 27.f;
         if (!r.used) continue;
-        const COLORREF c = r.player ? WHITE : r.pit ? DIM : r.lapDiff > 0 ? RGB(255, 122, 122) : r.lapDiff < 0 ? RGB(112, 176, 255) : WHITE;
-        wchar_t name[24], num[8];
-        driverName(*r.car, name); carNumber(*r.car, num);
-        classBadge(s, 10, y + 3.5f, *r.car, r.classPlace);
-        s.text(42, y, 34, 25, F_SMALL, A_LEFT, DIM, L"%ls", num);
-        s.text(78, y, 200, 25, F_TEXT, A_LEFT | A_CUT, c, L"%ls", name);
-        if (r.pit) s.pill(290, y + 5, 30, 15, AMBER, BLACK, F_TITLE, L"PIT");
+        const LMUVehicleScoring& c = *r.car; const CarX& x = carX(d, &c);
+        // Jak w grze: czerwone = o okrazenie z przodu, niebieskie = dublowany.
+        const COLORREF ink = r.player ? WHITE : r.pit ? FAINT : r.lapDiff > 0 ? RGB(255, 128, 128) : r.lapDiff < 0 ? RGB(120, 178, 255) : WHITE;
+        if (r.player) s.rect(6, y, 428, 26, g_me, 5);
+        else if (r.lapDiff && !r.pit) s.grad(6, y, 428, 26, r.lapDiff > 0 ? RED : BLUE, 52, r.lapDiff > 0 ? RED : BLUE, 0, 5);
+        else if (i & 1) s.rect(6, y, 428, 26, WHITE, 5, 10);
+        carHead(s, d, c, y, 26, r.classPlace, r.player);
+        driverName(c, name);
+        const float tag = carTag(s, c, 294, y, 26);
+        s.text(116, y, 176 - tag, 26, F_TEXT, A_LEFT | A_CUT, ink, L"%ls", name);
+        s.tyre(308, y + 13, x.comp);
+        energy(s, 320, y, 26, x.ve, r.player);
         if (!r.player) {
             const bool close = std::fabs(r.gap) < 1 && !r.pit;
-            s.rect(336, y + 3.5f, 62, 18, close ? AMBER : WHITE, 4, close ? 255 : 20);
-            s.text(336, y + 3.5f, 56, 18, F_TEXT, A_RIGHT, close ? BLACK : c, L"%+.1f", r.gap);
+            if (close) s.chip(374, y + 4, 54, 18, AMBER, BLACK, F_TEXT, L"");
+            s.text(374, y, 49, 26, F_TEXT, A_RIGHT, close ? BLACK : ink, L"%+.1f", r.gap);
         }
     }
 }
 
 // ---------- deska rozdzielcza ----------
 inline void buildDash(Scene& s, const Data& d) {
-    const auto& t = d.t;
-    s.reset(380, 152);
+    const auto& t = d.t; const View& v = d.v;
+    s.reset(360, 238);
     const double rpm = t.mEngineMaxRPM > 0 ? clampd(t.mEngineRPM / t.mEngineMaxRPM, 0, 1) : 0;
     const bool shift = rpm > 0.965;
-    for (int i = 0; i < 15; i++) {  // diody obrotow od 65% zakresu
-        const bool on = shift ? d.blink : rpm > 0.65 + i * 0.021;
-        const COLORREF c = shift ? BLUE : i < 6 ? GREEN : i < 11 ? AMBER : RED;
-        s.rect(10 + i * 24.15f, 9, 21, 8, on ? c : LINE, 3);
-    }
+    s.rect(14, 12, 332, 8, LINE, 4);
+    const float rw = (float)(332 * clampd((rpm - 0.4) / 0.6, 0.012, 1));
+    s.rect(14, 12, rw, 8, shift ? (d.blink ? BLUE : WHITE) : rpm > 0.93 ? RED : rpm > 0.86 ? AMBER : GREEN, 4);
     const double kmh = std::sqrt(t.mLocalVel.x * t.mLocalVel.x + t.mLocalVel.y * t.mLocalVel.y + t.mLocalVel.z * t.mLocalVel.z) * 3.6;
-    s.text(14, 24, 110, 40, F_BIG, A_LEFT, WHITE, L"%.0f", kmh);
-    s.text(14, 60, 110, 16, F_TITLE, A_LEFT, DIM, L"KM/H");
-    if (t.mGear > 0) s.text(140, 19, 100, 64, F_HUGE, A_CENTER, shift ? BLUE : WHITE, L"%d", t.mGear);
-    else s.text(140, 19, 100, 64, F_HUGE, A_CENTER, t.mGear ? RED : DIM, t.mGear ? L"R" : L"N");
-    s.text(256, 24, 110, 40, F_BIG, A_RIGHT, WHITE, L"%.0f", std::floor(t.mEngineRPM / 50) * 50);  // co 50, zeby cyfry dalo sie czytac
-    s.text(256, 60, 110, 16, F_TITLE, A_RIGHT, DIM, L"OBR/MIN");
+    s.text(16, 30, 110, 40, F_BIG, A_LEFT, WHITE, L"%.0f", kmh); s.text(16, 68, 110, 16, F_TITLE, A_LEFT, DIM, L"KM/H");
+    if (t.mGear > 0) s.text(130, 22, 100, 66, F_HUGE, A_CENTER, shift ? BLUE : WHITE, L"%d", t.mGear);
+    else s.text(130, 22, 100, 66, F_HUGE, A_CENTER, t.mGear ? RED : DIM, t.mGear ? L"R" : L"N");
+    s.text(234, 30, 110, 40, F_BIG, A_RIGHT, WHITE, L"%.0f", std::floor(t.mEngineRPM / 50) * 50); s.text(234, 68, 110, 16, F_TITLE, A_RIGHT, DIM, L"OBR/MIN");
 
-    if (t.mSpeedLimiterActive || t.mSpeedLimiter) s.pill(10, 80, 360, 17, d.blink ? AMBER : RGB(150, 110, 20), BLACK, F_TITLE, L"OGRANICZNIK PRĘDKOŚCI");
-    else if (t.mElectricBoostMotorState > 0) {  // hybryda
+    // Kontrolki: swieca tylko wtedy, gdy cos dziala albo wymaga uwagi.
+    const bool lim = t.mSpeedLimiterActive || t.mSpeedLimiter;
+    const struct { const wchar_t* l; bool on; COLORREF c; } lamp[] = {{L"ŚWIATŁA", t.mHeadlights, GREEN}, {L"LIMIT", lim, d.blink ? AMBER : RGB(170, 120, 30)}, {L"TC", t.mTCActive, AMBER}, {L"ABS", t.mABSActive, AMBER},
+                                                              {L"WYCIER.", t.mWiperState > 0, BLUE}, {L"SILNIK", t.mOverheating, RED}};
+    const float lw[] = {64, 48, 38, 40, 62, 60}; float x = 14;
+    for (int i = 0; i < 6; i++) { s.chip(x, 92, lw[i], 18, lamp[i].on ? lamp[i].c : RGB(44, 46, 53), lamp[i].on ? BLACK : FAINT, F_TITLE, lamp[i].l); x += lw[i] + 4; }
+
+    const auto gauge = [&](float y, const wchar_t* l, double f, COLORREF c, const wchar_t* right, COLORREF rc) {
+        s.text(16, y, 66, 18, F_TITLE, A_LEFT, DIM, L"%ls", l); s.bar(84, y + 5, 150, 8, f, c);
+        s.text(238, y, 42, 18, F_TEXT, A_RIGHT, WHITE, L"%.0f%%", clampd(f, 0, 1) * 100); s.text(284, y, 62, 18, F_TITLE, A_RIGHT, rc, L"%ls", right);
+    };
+    wchar_t b[24] = L"";
+    if (v.hasVe) { if (v.veLaps > 0) _snwprintf(b, 24, L"%.1f OKR.", v.veLaps); gauge(118, L"ENERGIA", v.ve / 100, v.veLaps > 0 && v.veLaps < 2 ? RED : BLUE, b, DIM); }
+    else { if (v.fuelLaps > 0) _snwprintf(b, 24, L"%.1f OKR.", v.fuelLaps); gauge(118, L"PALIWO", t.mFuelCapacity > 0 ? v.fuel / t.mFuelCapacity : 0, v.fuelLaps > 0 && v.fuelLaps < 2 ? RED : BLUE, b, DIM); }
+    if (t.mElectricBoostMotorState > 0) {
         const bool regen = t.mElectricBoostMotorState == 3, push = t.mElectricBoostMotorState == 2;
-        s.text(14, 80, 60, 17, F_TITLE, A_LEFT, DIM, L"BATERIA");
-        s.bar(76, 85, 220, 7, t.mBatteryChargeFraction, regen ? GREEN : push ? g_accent : BLUE);
-        s.text(300, 80, 66, 17, F_SMALL, A_RIGHT, regen ? GREEN : push ? g_accent : DIM, L"%ls%.0f%%", regen ? L"+ " : push ? L"– " : L"", t.mBatteryChargeFraction * 100);
+        gauge(140, L"BATERIA", t.mBatteryChargeFraction, GREEN, regen ? L"ŁADUJE" : push ? L"NAPĘD" : L"", regen ? BLUE : GREEN);
+    } else {
+        s.text(16, 140, 100, 18, F_TITLE, A_LEFT, DIM, L"WODA / OLEJ"); s.text(200, 140, 146, 18, F_TEXT, A_RIGHT, t.mOverheating ? RED : WHITE, L"%.0f° / %.0f°", t.mEngineWaterTemp, t.mEngineOilTemp);
     }
 
-    // Ustawienia z kierownicy: pokazujemy tylko to, co auto ma. TC i ABS swieca, gdy dzialaja.
+    // Ustawienia z kierownicy: tylko te, ktore auto ma.
     struct Tile { const wchar_t* l; double val; const wchar_t* fmt; bool on, lit; } tile[] = {
-        {L"TC", (double)t.mTC, L"%.0f", t.mTCMax > 0, t.mTCActive},
-        {L"SLIP", (double)t.mTCSlip, L"%.0f", t.mTCSlipMax > 0, false},
-        {L"CUT", (double)t.mTCCut, L"%.0f", t.mTCCutMax > 0, false},
-        {L"ABS", (double)t.mABS, L"%.0f", t.mABSMax > 0, t.mABSActive},
-        {L"BB", (1 - t.mRearBrakeBias) * 100, L"%.1f", t.mRearBrakeBias > 0, false},
-        {L"MIG", (double)t.mMigration, L"%.0f", t.mMigrationMax > 0, false},
-        {L"MAPA", (double)t.mMotorMap, L"%.0f", t.mMotorMapMax > 0, false},
-        {L"ARB P", (double)t.mFrontAntiSway, L"%.0f", t.mFrontAntiSwayMax > 0, false},
-        {L"ARB T", (double)t.mRearAntiSway, L"%.0f", t.mRearAntiSwayMax > 0, false}};
-    int n = 0, i = 0;
-    for (const auto& x : tile) n += x.on;
-    const float w = n ? (360.f - (n - 1) * 4) / n : 0;
-    for (const auto& x : tile) {
-        if (!x.on) continue;
-        const float px = 10 + i++ * (w + 4);
-        s.rect(px, 103, w, 40, x.lit ? AMBER : WHITE, 5, x.lit ? 255 : 14);
-        s.text(px, 105, w, 14, F_TITLE, A_CENTER, x.lit ? BLACK : DIM, L"%ls", x.l);
-        s.text(px, 118, w, 22, F_NUM, A_CENTER, x.lit ? BLACK : WHITE, x.fmt, x.val);
+        {L"TC", (double)t.mTC, L"%.0f", t.mTCMax > 0, t.mTCActive}, {L"SLIP", (double)t.mTCSlip, L"%.0f", t.mTCSlipMax > 0, false}, {L"CUT", (double)t.mTCCut, L"%.0f", t.mTCCutMax > 0, false},
+        {L"ABS", (double)t.mABS, L"%.0f", t.mABSMax > 0, t.mABSActive}, {L"BB", (1 - t.mRearBrakeBias) * 100, L"%.1f", t.mRearBrakeBias > 0, false}, {L"MAPA", (double)t.mMotorMap, L"%.0f", t.mMotorMapMax > 0, false},
+        {L"MIG", (double)t.mMigration, L"%.0f", t.mMigrationMax > 0, false}, {L"ARB P", (double)t.mFrontAntiSway, L"%.0f", t.mFrontAntiSwayMax > 0, false}, {L"ARB T", (double)t.mRearAntiSway, L"%.0f", t.mRearAntiSwayMax > 0, false}};
+    int n = 0, k = 0;
+    for (const auto& q : tile) n += q.on;
+    const int per = n > 5 ? (n + 1) / 2 : n > 0 ? n : 1;
+    for (const auto& q : tile) {
+        if (!q.on) continue;
+        const float w = (332.f - (per - 1) * 5) / per, px = 14 + k % per * (w + 5), py = 166 + k / per * 32.f; k++;
+        s.rect(px, py, w, 28, q.lit ? AMBER : WHITE, 5, q.lit ? 255 : 16);
+        s.text(px + 7, py, w, 28, F_TITLE, A_LEFT, q.lit ? BLACK : DIM, L"%ls", q.l); s.text(px, py, w - 7, 28, F_NUM, A_RIGHT, q.lit ? BLACK : WHITE, q.fmt, q.val);
     }
+    s.h = n > per ? 238.f : 206.f;
 }
 
 // ---------- pedaly ----------
 inline void buildInputs(Scene& s, const Data& d) {
-    s.reset(300, 92);
+    s.reset(440, 108);
     static PathData thr, brk, str;
     const Trace& t = d.trace;
     PathData* p[3] = {&thr, &brk, &str};
     for (int i = 0; i < Trace::N; i++) {
         const int j = (t.pos + i) % Trace::N;
-        const float x = 10 + i * 222.f / (Trace::N - 1), val[3] = {t.thr[j], t.brk[j], (t.str[j] + 1) / 2};
-        for (int k = 0; k < 3; k++) { p[k]->x[i] = x; p[k]->y[i] = 80 - 68 * val[k]; }
+        const float x = 16 + i * 336.f / (Trace::N - 1), val[3] = {t.thr[j], t.brk[j], (t.str[j] + 1) / 2};
+        for (int k = 0; k < 3; k++) { p[k]->x[i] = x; p[k]->y[i] = 94 - 78 * val[k]; }
     }
     for (auto* q : p) {
         q->n = Trace::N;
@@ -285,87 +313,114 @@ inline void buildInputs(Scene& s, const Data& d) {
         for (int i = 0; i < Trace::N; i++) h = (h ^ (unsigned)(int)(q->y[i] * 8)) * 16777619u;
         q->version = (int)h;
     }
-    for (int i = 0; i < 3; i++) s.rect(10, 12 + i * 34.f, 222, 1, WHITE, 0, 16);
-    s.path(&str, 1.3f, DIM, 150);
-    s.path(&thr, 2, GREEN);
-    s.path(&brk, 2, d.t.mABSActive ? AMBER : RED);
-    const struct { double v; COLORREF c; } bar[3] = {{d.t.mUnfilteredClutch, BLUE}, {d.t.mUnfilteredBrake, d.t.mABSActive ? AMBER : RED}, {d.t.mUnfilteredThrottle, GREEN}};
+    for (int i = 0; i < 5; i++) s.rect(16, 16 + i * 19.5f, 336, 1, WHITE, 0, 14);
+    s.path(&str, 1.4f, DIM, 170); s.path(&thr, 2, GREEN); s.path(&brk, 2, d.t.mABSActive ? AMBER : RED);
+    const struct { double v; COLORREF c; const wchar_t* l; } bar[3] = {{d.t.mUnfilteredClutch, BLUE, L"S"}, {d.t.mUnfilteredBrake, d.t.mABSActive ? AMBER : RED, L"H"}, {d.t.mUnfilteredThrottle, GREEN, L"G"}};
     for (int i = 0; i < 3; i++) {
-        const float x = 242 + i * 17.f, h = (float)(clampd(bar[i].v, 0, 1) * 68);
-        s.rect(x, 12, 12, 68, LINE, 3);
-        if (h >= 1) s.rect(x, 80 - h, 12, h, bar[i].c, 3);
+        const float x = 368 + i * 20.f, h = (float)(clampd(bar[i].v, 0, 1) * 66);
+        s.rect(x, 16, 13, 66, LINE, 4); if (h >= 1) s.rect(x, 82 - h, 13, h, bar[i].c, 4);
+        s.text(x - 4, 85, 21, 14, F_TITLE, A_CENTER, DIM, L"%ls", bar[i].l);
     }
 }
 
-// ---------- paliwo ----------
-inline void fuelColumn(Scene& s, float x, double now, double lap, double laps, double need, bool finish, const wchar_t* unit) {
-    const float w = 88;
-    s.text(x, 28, w, 22, F_NUM, A_RIGHT, WHITE, L"%.1f%ls", now, unit);
-    if (lap > 0) {
-        s.text(x, 50, w, 22, F_TEXT, A_RIGHT, WHITE, L"%.2f%ls", lap, unit);
-        s.text(x, 72, w, 22, F_NUM, A_RIGHT, laps < 1.5 ? RED : laps < 3 ? AMBER : WHITE, L"%.1f", laps);
-    } else {
-        s.text(x, 50, w, 22, F_TEXT, A_RIGHT, FAINT, L"–");
-        s.text(x, 72, w, 22, F_NUM, A_RIGHT, FAINT, L"–");
+// ---------- okrazenia i sektory ----------
+inline void buildLaps(Scene& s, const Data& d) {
+    const View& v = d.v; wchar_t b[16];
+    s.reset(290, 226 + HIST * 21.f + 10);
+    wchar_t tt[24]; _snwprintf(tt, 24, L"OKRĄŻENIE %d", v.lap); s.title(tt);
+    if (d.t.mLapInvalidated) s.chip(202, 8, 74, 18, RED, WHITE, F_TITLE, L"NIEWAŻNE");
+    const double now = d.t.mElapsedTime - d.t.mLapStartET;
+    if (now > 0 && now < 5999) { const int ds = (int)(now * 10); if (ds >= 600) s.text(14, 28, 200, 42, F_BIG, A_LEFT, WHITE, L"%d:%02d.%d", ds / 600, ds / 10 % 60, ds % 10); else s.text(14, 28, 200, 42, F_BIG, A_LEFT, WHITE, L"%d.%d", ds / 10, ds % 10); }
+    else s.text(14, 28, 200, 42, F_BIG, A_LEFT, FAINT, L"–");
+    const struct { const wchar_t* l; double t; COLORREF c; } r[] = {{L"Ostatnie", v.last, WHITE}, {L"Najlepsze", v.best, GREEN}, {L"Idealne", v.ideal, PURPLE}, {L"Przewidywane", v.pred, v.pred > 0 && v.delta < 0 ? GREEN : WHITE}};
+    for (int i = 0; i < 4; i++) { lapText(b, r[i].t); valueRow(s, 72 + i * 22.f, r[i].l, r[i].t > 0 ? r[i].c : FAINT, b); }
+    for (int i = 0; i < 3; i++) {
+        const float x = 12 + i * 90.f; const int c = v.sectColor[i];
+        s.rect(x, 166, 86, 40, WHITE, 6, 14);
+        s.text(x, 168, 86, 16, F_TITLE, A_CENTER, DIM, L"S%d", i + 1);
+        s.text(x, 184, 86, 19, F_TEXT, A_CENTER, c == SEC_CLASS ? PURPLE : c == SEC_BEST ? GREEN : c == SEC_SLOW ? AMBER : FAINT, c ? L"%.3f" : L"–", v.sect[i]);
     }
-    if (lap <= 0 || !finish) s.text(x, 100, w, 22, F_NUM, A_RIGHT, FAINT, L"–");
-    else if (need > 0) s.text(x, 100, w, 22, F_NUM, A_RIGHT, AMBER, L"+%.1f%ls", std::ceil(need * 10) / 10, unit);
-    else s.text(x, 100, w, 22, F_NUM, A_RIGHT, GREEN, L"OK");
+    s.text(14, 211, 40, 14, F_TITLE, A_LEFT, FAINT, L"NR"); s.text(50, 211, 70, 14, F_TITLE, A_RIGHT, FAINT, L"CZAS"); s.text(126, 211, 60, 14, F_TITLE, A_RIGHT, FAINT, L"RÓŻNICA"); s.text(190, 211, 86, 14, F_TITLE, A_RIGHT, FAINT, v.hasVe ? L"ENERGIA" : L"PALIWO");
+    for (int i = 0; i < HIST; i++) {
+        const float y = 227 + i * 21.f;
+        if (!(i & 1)) s.rect(6, y, 278, 21, WHITE, 4, 9);
+        if (i >= v.histN) { s.text(14, y, 30, 21, F_SMALL, A_LEFT, FAINT, L"–"); continue; }
+        const LapRec& h = v.hist[i]; const bool best = h.ok && v.best > 0 && h.time <= v.best + 5e-4;
+        lapText(b, h.time);
+        s.text(14, y, 30, 21, F_SMALL, A_LEFT, DIM, L"%d", h.lap); s.text(50, y, 70, 21, F_TEXT, A_RIGHT, best ? PURPLE : h.ok ? WHITE : RED, L"%ls", b);
+        if (v.best > 0 && !best) s.text(126, y, 60, 21, F_SMALL, A_RIGHT, DIM, L"%+.2f", h.time - v.best);
+        s.text(190, y, 86, 21, F_SMALL, A_RIGHT, DIM, v.hasVe ? L"%.2f%%" : L"%.2f L", v.hasVe ? h.ve : h.fuel);
+    }
 }
+
+// ---------- paliwo i energia ----------
 inline void buildFuel(Scene& s, const Data& d) {
     const View& v = d.v;
-    s.reset(270, 130);
-    if (v.canFinishCalc) { wchar_t b[28]; _snwprintf(b, 28, L"META ZA %.1f", v.lapsToGo); b[27] = 0; s.title(b); }
-    else s.title(L"ZUŻYCIE");
-    s.text(96, 5, 72, 19, F_TITLE, A_RIGHT, DIM, L"PALIWO");
-    s.text(188, 5, 72, 19, F_TITLE, A_RIGHT, DIM, L"ENERGIA");
-    const wchar_t* l[] = {L"Zostało", L"Na okrążenie", L"Okrążeń", L"Dolać do mety"};
-    const float y[] = {28, 50, 72, 100};
-    for (int i = 0; i < 4; i++) s.text(12, y[i], 90, 22, F_SMALL, A_LEFT, DIM, L"%ls", l[i]);
-    s.rect(12, 96, 246, 1, LINE);
-    fuelColumn(s, 80, v.fuel, v.fuelLap, v.fuelLaps, v.fuelNeed, v.canFinishCalc, L" L");
-    if (v.hasVe) fuelColumn(s, 172, v.ve, v.veLap, v.veLaps, v.veNeed, v.canFinishCalc, L"%");
-    else for (float yy : y) s.text(172, yy, 88, 22, F_NUM, A_RIGHT, FAINT, L"–");
+    s.reset(290, 300);
+    s.title(L"PALIWO I ENERGIA");
+    const auto top = [&](float x, const wchar_t* l, double now, const wchar_t* unit, double frac, bool on) {
+        s.text(x, 32, 60, 26, F_TITLE, A_LEFT, DIM, L"%ls", l);
+        if (on) s.text(x + 40, 28, 86, 28, F_MID, A_RIGHT, WHITE, L"%.1f%ls", now, unit); else s.text(x + 40, 28, 86, 28, F_MID, A_RIGHT, FAINT, L"–");
+        s.bar(x, 58, 126, 5, on ? frac : 0, frac < 0.12 ? RED : frac < 0.25 ? AMBER : WHITE);
+    };
+    top(14, L"PALIWO", v.fuel, L" L", d.t.mFuelCapacity > 0 ? v.fuel / d.t.mFuelCapacity : 0.5, true);
+    top(150, L"ENERGIA", v.ve, L"%", v.ve / 100, v.hasVe);
+    const auto num = [&](float x, float y, bool on, double val, const wchar_t* f, COLORREF c) { if (on) s.text(x, y, 62, 21, F_TEXT, A_RIGHT, c, f, val); else s.text(x, y, 62, 21, F_TEXT, A_RIGHT, FAINT, L"–"); };
+    const wchar_t* l[] = {L"Na okrążenie", L"Ostatnie okr.", L"Starczy na okr.", L"Dolać do mety"};
+    for (int i = 0; i < 4; i++) s.text(14, 72 + i * 22.f, 130, 21, F_SMALL, A_LEFT, DIM, L"%ls", l[i]);
+    const auto col = [&](float x, bool on, double lap, double last, double laps, double need) {
+        num(x, 72, on && lap > 0, lap, L"%.2f", WHITE); num(x, 94, on && last > 0, last, L"%.2f", lap > 0 && last > lap * 1.03 ? AMBER : lap > 0 && last < lap * 0.97 ? GREEN : WHITE);
+        num(x, 116, on && lap > 0, laps, L"%.1f", laps < 1.5 ? RED : laps < 3 ? AMBER : WHITE);
+        if (on && lap > 0 && v.canFinishCalc) { if (need > 0) num(x, 138, true, std::ceil(need * 10) / 10, L"+%.1f", AMBER); else s.text(x, 138, 62, 21, F_TEXT, A_RIGHT, GREEN, L"OK"); } else num(x, 138, false, 0, L"", FAINT);
+    };
+    col(142, true, v.fuelLap, v.histN ? v.hist[0].fuel : 0, v.fuelLaps, v.fuelNeed); col(214, v.hasVe, v.veLap, v.histN ? v.hist[0].ve : 0, v.veLaps, v.veNeed);
+
+    // Oszczedzanie: ile wolno zuzyc, zeby przejechac okrazenie lub dwa wiecej.
+    s.rect(10, 166, 270, 94, BLACK, 7, 120);
+    const double lap = v.hasVe ? v.veLap : v.fuelLap, now = v.hasVe ? v.ve : v.fuel, full = v.hasVe ? 100 : d.t.mFuelCapacity;
+    s.text(20, 169, 160, 18, F_TITLE, A_LEFT, DIM, v.hasVe ? L"OSZCZĘDZANIE ENERGII" : L"OSZCZĘDZANIE PALIWA");
+    s.text(180, 169, 90, 18, F_SMALL, A_RIGHT, FAINT, v.hasVe ? L"%% na okr." : L"L na okr.");
+    const wchar_t* q[] = {L"Okrążeń", L"Cel", L"Zmiana"};
+    for (int i = 0; i < 3; i++) s.text(20, 189 + i * 22.f, 70, 22, F_SMALL, A_LEFT, DIM, L"%ls", q[i]);
+    const int base = lap > 0 ? (int)std::floor(now / lap) : 0;
+    for (int i = 0; i < 3; i++) {
+        const float x = 84 + i * 62.f; const int n = base + i;
+        if (lap <= 0 || n < 1) { for (int k = 0; k < 3; k++) s.text(x, 189 + k * 22.f, 62, 22, F_TEXT, A_RIGHT, FAINT, L"–"); continue; }
+        const double goal = now / n, diff = goal - lap;
+        s.text(x, 189, 62, 22, F_TEXT, A_RIGHT, i ? DIM : WHITE, L"%d", n); s.text(x, 211, 62, 22, F_TEXT, A_RIGHT, WHITE, L"%.2f", goal);
+        s.text(x, 233, 62, 22, F_TEXT, A_RIGHT, diff >= 0 ? GREEN : -diff / lap < 0.08 ? AMBER : RED, L"%+.2f", diff);
+    }
+    s.rect(10, 265, 270, 27, WHITE, 7, 14);
+    s.text(20, 265, 170, 27, F_SMALL, A_LEFT, DIM, L"Do mety  ·  pełny bak"); 
+    if (v.canFinishCalc) s.text(150, 265, 62, 27, F_TEXT, A_RIGHT, WHITE, L"%.1f", v.lapsToGo); else s.text(150, 265, 62, 27, F_TEXT, A_RIGHT, FAINT, L"–");
+    if (lap > 0 && full > 0) s.text(208, 265, 64, 27, F_TEXT, A_RIGHT, WHITE, L"%.1f", full / lap); else s.text(208, 265, 64, 27, F_TEXT, A_RIGHT, FAINT, L"–");
 }
 
 // ---------- strategia ----------
 inline void buildStrategy(Scene& s, const Data& d) {
     const View& v = d.v; const Strategy& st = v.st;
-    s.reset(270, 152);
-    const wchar_t* l[] = {L"W boksie ustaw", v.hasVe ? L"Da to paliwa" : L"Dolejesz", L"Fuel ratio", L"Czas postoju"};
-    for (int i = 0; i < 4; i++) s.text(12, 28 + i * 22.f, 110, 22, F_SMALL, A_LEFT, DIM, L"%ls", l[i]);
-    s.rect(12, 118, 246, 1, LINE);
-    s.text(12, 122, 60, 22, F_SMALL, A_LEFT, DIM, L"Lift");
-    const float x = 110, w = 150;
-    if (d.rest.pitTime > 0 && (!st.ok || st.stops)) s.text(x, 94, w, 22, F_TEXT, A_RIGHT, WHITE, L"~%.0f s", d.rest.pitTime);
-    else s.text(x, 94, w, 22, F_TEXT, A_RIGHT, FAINT, L"–");
+    s.reset(290, 154); wchar_t b[28] = L"–";
+    s.title(L"STRATEGIA");
     if (!st.ok) {
-        s.title(v.race ? L"STRATEGIA: ZBIERAM DANE" : L"STRATEGIA: W WYŚCIGU");
-        for (float y : {28.f, 50.f, 72.f, 122.f}) s.text(x, y, w, 22, F_TEXT, A_RIGHT, FAINT, L"–");
-        return;
+        s.text(14, 34, 262, 40, F_SMALL, A_LEFT, DIM, v.race ? L"Zbieram dane o zużyciu" : L"Pojawi się w wyścigu");
+        if (d.rest.pitTime > 0) { _snwprintf(b, 28, L"~%.0f s", d.rest.pitTime); valueRow(s, 70, L"Czas postoju", WHITE, b); }
+        s.h = 100; return;
     }
-    wchar_t t[28]; _snwprintf(t, 28, L"POSTOJE: %d", st.stops); t[27] = 0;
-    s.title(t);
-    if (st.stops > 0) {
-        if (st.pitIn > 0) s.text(130, 5, 130, 19, F_TEXT, A_RIGHT, st.pitIn <= 2 ? AMBER : WHITE, L"boks za %d okr.", st.pitIn);
-        else s.pill(174, 6, 86, 17, RED, WHITE, F_TITLE, L"BOKS TERAZ");
-        if (v.hasVe) {
-            s.text(x, 28, w, 22, F_NUM, A_RIGHT, WHITE, L"%.0f%%", st.setVe);
-            s.text(x, 50, w, 22, F_TEXT, A_RIGHT, WHITE, L"%.0f L (+%.0f)", st.setFuel, st.addFuel);
-        } else {
-            s.text(x, 28, w, 22, F_NUM, A_RIGHT, WHITE, L"%.0f L", st.setFuel);
-            s.text(x, 50, w, 22, F_TEXT, A_RIGHT, WHITE, L"+%.0f L", st.addFuel);
-        }
-    } else {
-        s.text(x, 28, w, 22, F_TEXT, A_RIGHT, GREEN, L"bez postoju");
-        s.text(x, 50, w, 22, F_TEXT, A_RIGHT, FAINT, L"–");
+    if (!st.stops) s.chip(168, 8, 108, 20, GREEN, BLACK, F_TITLE, L"BEZ POSTOJU");
+    else if (st.pitIn > 0) { _snwprintf(b, 28, L"BOKS ZA %d OKR.", st.pitIn); s.chip(158, 8, 118, 20, st.pitIn <= 2 ? AMBER : LINE, st.pitIn <= 2 ? BLACK : WHITE, F_TITLE, b); }
+    else s.chip(176, 8, 100, 20, RED, WHITE, F_TITLE, L"BOKS TERAZ");
+    if (st.stops) { if (v.hasVe) _snwprintf(b, 28, L"%.0f%%  (%.0f L)", st.setVe, st.setFuel); else _snwprintf(b, 28, L"%.0f L  (+%.0f)", st.setFuel, st.addFuel); } else wcscpy(b, L"–");
+    valueRow(s, 34, L"Ustaw w boksie", st.stops ? WHITE : FAINT, b);
+    if (!v.hasVe || (!st.ratioKnown && !st.stops)) valueRow(s, 56, L"Fuel ratio", FAINT, L"–");
+    else {
+        const bool low = st.ratioKnown && st.stops && st.ratioNeed > st.ratio + 0.001;
+        if (!st.ratioKnown) _snwprintf(b, 28, L"ustaw %.2f", st.ratio); else if (low) _snwprintf(b, 28, L"%.2f, zmień na %.2f", st.ratio, st.ratioNeed); else _snwprintf(b, 28, L"%.2f", st.ratio);
+        valueRow(s, 56, L"Fuel ratio", low ? AMBER : WHITE, b);
     }
-    if (!v.hasVe || (!st.ratioKnown && !st.stops)) s.text(x, 72, w, 22, F_TEXT, A_RIGHT, FAINT, L"–");
-    else if (!st.ratioKnown) s.text(x, 72, w, 22, F_TEXT, A_RIGHT, WHITE, L"ustaw %.2f", st.ratio);
-    else if (st.stops && st.ratioNeed > st.ratio + 0.001) s.text(x, 72, w, 22, F_TEXT, A_RIGHT, AMBER, L"%.2f » %.2f", st.ratio, st.ratioNeed);
-    else s.text(x, 72, w, 22, F_TEXT, A_RIGHT, WHITE, L"%.2f", st.ratio);
-    if (st.lift) s.text(60, 122, 200, 22, F_TEXT, A_RIGHT, AMBER, L"cel %.2f%ls/okr.", st.target, st.liftVe ? L"%" : L" L");
-    else s.text(60, 122, 200, 22, F_TEXT, A_RIGHT, GREEN, L"nie trzeba");
+    _snwprintf(b, 28, L"%d", st.stops); if (st.stops && d.rest.pitTime > 0) _snwprintf(b, 28, L"%d  ·  ~%.0f s", st.stops, d.rest.pitTime);
+    valueRow(s, 78, L"Postoje", WHITE, b);
+    if (v.out.ok && st.stops) { _snwprintf(b, 28, v.out.lost > 0 ? L"P%d  (–%d)" : L"P%d", v.out.classPlace, v.out.lost); valueRow(s, 100, L"Po postoju", v.out.lost > 3 ? AMBER : WHITE, b); } else valueRow(s, 100, L"Po postoju", FAINT, L"–");
+    if (st.lift) { _snwprintf(b, 28, L"cel %.2f%ls/okr.", st.target, st.liftVe ? L"%" : L" L"); valueRow(s, 122, L"Oszczędzanie", AMBER, b); } else valueRow(s, 122, L"Oszczędzanie", GREEN, L"nie trzeba");
 }
 
 // ---------- opony ----------
@@ -378,74 +433,41 @@ inline COLORREF heat(double t, double opt) {  // niebieski - zielony - czerwony,
     return mix(GREEN, x < 0 ? BLUE : RED, k);
 }
 inline void buildTyres(Scene& s, const Data& d) {
-    s.reset(270, 164);
+    s.reset(330, 226);
     s.title(L"OPONY");
-    static const wchar_t* const COMP[] = {L"SOFT", L"MEDIUM", L"HARD", L"WET"};
-    static const COLORREF CC[] = {RGB(240, 70, 70), AMBER, WHITE, BLUE};
+    static const wchar_t* const COMP[] = {L"Miękkie", L"Średnie", L"Twarde", L"Deszczowe"};
     const int ct = d.t.mWheels[0].mCompoundType;
-    if (ct < 4) s.text(70, 5, 80, 19, F_TITLE, A_LEFT, CC[ct], L"%ls", COMP[ct]);
-    double worst = 0;
-    for (double w : d.v.wearLap) worst = std::fmax(worst, w);
-    if (worst > 0) s.text(140, 5, 120, 19, F_SMALL, A_RIGHT, DIM, L"–%.1f%% na okr.", worst);
+    if (ct < 4) { s.tyre(238, 17, ct); s.text(250, 7, 70, 20, F_SMALL, A_LEFT, WHITE, L"%ls", COMP[ct]); }
+    const double left = d.v.lapsToGo > 0 && d.v.race ? d.v.lapsToGo : 0;
     for (int i = 0; i < 4; i++) {
         const auto& w = d.t.mWheels[i];
-        const float x = i & 1 ? 138.f : 8.f, y = i & 2 ? 94.f : 28.f;
-        const double temp = w.mTireCarcassTemperature - 273.15, wear = clampd(w.mWear, 0, 1) * 100;
-        const double opt = w.mOptimalTemp > 20 && w.mOptimalTemp < 200 ? w.mOptimalTemp : 85;
-        s.rect(x, y, 124, 62, WHITE, 5, 11);
-        if (w.mDetached || w.mFlat) {
-            s.rect(x, y, 124, 62, RED, 5, 70);
-            s.text(x, y, 124, 40, F_NUM, A_CENTER, WHITE, w.mDetached ? L"BRAK KOŁA" : L"KAPEĆ");
-        } else {
-            for (int k = 0; k < 3; k++) s.rect(x + 7 + k * 9.f, y + 8, 8, 28, heat(w.mTemperature[k] - 273.15, opt), 2);  // lewa, srodek, prawa
-            s.text(x + 40, y + 5, 40, 20, F_NUM, A_LEFT, heat(temp, opt), L"%.0f°", temp);
-            s.text(x + 74, y + 5, 44, 20, F_NUM, A_RIGHT, wear < 30 ? RED : wear < 55 ? AMBER : WHITE, L"%.0f%%", wear);
-            s.bar(x + 40, y + 29, 78, 5, wear / 100, wear < 30 ? RED : wear < 55 ? AMBER : GREEN);
+        const bool r = i & 1; const float y = i & 2 ? 132.f : 36.f, bx = r ? 194.f : 88.f, tx = r ? 248.f : 8.f;
+        const double temp = w.mTireCarcassTemperature - 273.15, wear = clampd(w.mWear, 0, 1) * 100, opt = w.mOptimalTemp > 20 && w.mOptimalTemp < 200 ? w.mOptimalTemp : 85, lap = d.v.wearLap[i];
+        const UINT al = r ? A_LEFT : A_RIGHT;
+        s.text(bx - 8, y - 1, 64, 15, F_SMALL, A_CENTER, DIM, L"%.0f kPa", w.mPressure);
+        if (w.mDetached || w.mFlat) { s.rect(bx, y + 16, 48, 62, RED, 7); s.text(bx, y + 16, 48, 62, F_TEXT, A_CENTER, WHITE, w.mDetached ? L"BRAK" : L"KAPEĆ"); }
+        else {
+            // Trzy pasy bieznika: wewnatrz, srodek, zewnatrz.
+            const COLORREF z[3] = {heat(w.mTemperature[0] - 273.15, opt), heat(w.mTemperature[1] - 273.15, opt), heat(w.mTemperature[2] - 273.15, opt)};
+            for (int k = 0; k < 3; k++) s.rect(bx + k * 16.5f, y + 16, 15, 62, z[k], 4, 225);
+            s.text(bx, y + 16, 48, 62, F_NUM, A_CENTER, WHITE, L"%.0f°", temp);
         }
-        s.text(x + 7, y + 41, 60, 17, F_SMALL, A_LEFT, DIM, L"%.0f kPa", w.mPressure);
-        s.text(x + 60, y + 41, 58, 17, F_SMALL, A_RIGHT, DIM, L"ham. %.0f°", w.mBrakeTemp);
-    }
-}
-
-// ---------- okrazenia i sektory ----------
-inline void buildLaps(Scene& s, const Data& d) {
-    const View& v = d.v;
-    s.reset(270, 82 + HIST * 20.f + 8);
-    s.title(L"OKRĄŻENIA");
-    wchar_t b[16];
-    if (v.ideal > 0) { lapText(b, v.ideal); s.text(110, 5, 150, 19, F_SMALL, A_RIGHT, PURPLE, L"idealne %ls", b); }
-    for (int i = 0; i < 3; i++) {
-        const float x = 8 + i * 86.f;
-        const int c = v.sectColor[i];
-        const COLORREF bg = c == SEC_CLASS ? PURPLE : c == SEC_BEST ? GREEN : c == SEC_SLOW ? AMBER : WHITE;
-        s.rect(x, 28, 82, 34, bg, 5, c ? 44 : 10);
-        s.rect(x + 6, 59, 70, 2, bg, 1, c ? 255 : 30);
-        s.text(x, 29, 82, 13, F_TITLE, A_CENTER, DIM, L"S%d", i + 1);
-        if (c) s.text(x, 41, 82, 18, F_TEXT, A_CENTER, WHITE, L"%.3f", v.sect[i]);
-        else s.text(x, 40, 82, 18, F_TEXT, A_CENTER, FAINT, L"–");
-    }
-    s.text(12, 65, 30, 16, F_TITLE, A_LEFT, FAINT, L"NR");
-    s.text(40, 65, 70, 16, F_TITLE, A_RIGHT, FAINT, L"CZAS");
-    s.text(116, 65, 50, 16, F_TITLE, A_RIGHT, FAINT, L"RÓŻN.");
-    s.text(170, 65, 90, 16, F_TITLE, A_RIGHT, FAINT, v.hasVe ? L"ENERGIA" : L"PALIWO");
-    for (int i = 0; i < HIST; i++) {
-        const float y = 82 + i * 20.f;
-        if (i & 1) s.rect(6, y, 258, 20, WHITE, 4, 9);
-        if (i >= v.histN) { s.text(12, y, 30, 20, F_SMALL, A_LEFT, FAINT, L"–"); continue; }
-        const LapRec& h = v.hist[i];
-        const bool best = h.ok && v.best > 0 && h.time <= v.best + 5e-4;
-        lapText(b, h.time);
-        s.text(12, y, 30, 20, F_SMALL, A_LEFT, DIM, L"%d", h.lap);
-        s.text(40, y, 70, 20, F_TEXT, A_RIGHT, best ? PURPLE : h.ok ? WHITE : RED, L"%ls", b);
-        if (v.best > 0 && !best) s.text(116, y, 50, 20, F_SMALL, A_RIGHT, DIM, L"%+.2f", h.time - v.best);
-        if (v.hasVe) s.text(170, y, 90, 20, F_SMALL, A_RIGHT, DIM, L"%.2f%%", h.ve);
-        else s.text(170, y, 90, 20, F_SMALL, A_RIGHT, DIM, L"%.2f L", h.fuel);
+        s.text(tx, y + 14, 74, 22, F_NUM, al, wear < 30 ? RED : wear < 55 ? AMBER : WHITE, L"%.0f%%", wear);
+        if (lap > 0) {
+            s.text(tx, y + 35, 74, 17, F_SMALL, al, DIM, L"–%.2f / okr.", lap);
+            const double end = wear - lap * left;
+            if (left > 0) s.text(tx, y + 51, 74, 17, F_SMALL, al, end < 25 ? RED : end < 45 ? AMBER : DIM, end > 0 ? L"%.0f%% meta" : L"nie starczy", end);
+        } else s.text(tx, y + 35, 74, 17, F_SMALL, al, FAINT, L"mierzę...");
+        // Hamulec: slupek przy kole.
+        const float hx = r ? 181.f : 141.f; const double bt = w.mBrakeTemp; const float bh = (float)(clampd(bt / 900, 0.04, 1) * 44);
+        s.rect(hx, y + 34, 8, 44, LINE, 3); s.rect(hx, y + 78 - bh, 8, bh, bt > 750 ? RED : bt > 620 ? AMBER : bt < 150 ? BLUE : GREEN, 3);
+        s.text(r ? 164.f : 140.f, y + 17, 26, 15, F_TITLE, r ? A_RIGHT : A_LEFT, DIM, L"%.0f", bt);
     }
 }
 
 // ---------- mapa ----------
 inline void buildMap(Scene& s, const Data& d) {
-    s.reset(270, 230);
+    s.reset(290, 223);
     const TrackMap& m = d.map;
     static PathData path;
     static int built = -1; static char builtFor[64];
@@ -453,8 +475,8 @@ inline void buildMap(Scene& s, const Data& d) {
     if (built != m.version || strcmp(builtFor, m.name)) {
         built = m.version; strcpy(builtFor, m.name);
         const double w = std::fmax(1, m.maxX - m.minX), h = std::fmax(1, m.maxZ - m.minZ);
-        k = std::fmin(234 / w, 194 / h);
-        ox = 135 - (m.minX + m.maxX) / 2 * k; oy = 115 + (m.minZ + m.maxZ) / 2 * k;  // z swiata rosnie w gore mapy
+        k = std::fmin(246 / w, 180 / h);
+        ox = 145 - (m.minX + m.maxX) / 2 * k; oy = 112 + (m.minZ + m.maxZ) / 2 * k;  // z swiata rosnie w gore mapy
         path.n = 0;
         for (int i = 0; i <= TrackMap::N; i++) {
             const int j = i % TrackMap::N;
@@ -465,10 +487,10 @@ inline void buildMap(Scene& s, const Data& d) {
         }
         path.version = m.version;
     }
-    if (m.filled < 2) { s.text(0, 90, 270, 50, F_TEXT, A_CENTER, DIM, L"Mapa pojawi się po okrążeniu"); return; }
-    s.path(&path, 7, BLACK, 200);
-    s.path(&path, 3, RGB(206, 212, 224));
-    if (!m.ready()) { s.text(12, 206, 246, 18, F_SMALL, A_CENTER, DIM, L"Uczę się toru: %d%%", m.filled * 100 / TrackMap::N); }
+    if (m.filled < 2) { s.text(0, 86, 290, 50, F_TEXT, A_CENTER, DIM, L"Mapa pojawi się po okrążeniu"); return; }
+    s.path(&path, 8, BLACK, 170);
+    s.path(&path, 4, RGB(150, 155, 166));
+    if (!m.ready()) { s.text(12, 198, 266, 18, F_SMALL, A_CENTER, DIM, L"Uczę się toru: %d%%", m.filled * 100 / TrackMap::N); }
     else if (m.has[0] && m.has[2]) {  // linia mety
         const float x = (float)(m.x[0] * k + ox), y = (float)(oy - m.z[0] * k);
         float dx = (float)((m.x[2] - m.x[0]) * k), dy = (float)(-(m.z[2] - m.z[0]) * k);
@@ -480,11 +502,15 @@ inline void buildMap(Scene& s, const Data& d) {
         const auto& c = d.veh[i];
         if (c.mIsPlayer) { me = &c; continue; }
         if (c.mInGarageStall || c.mFinishStatus >= 2) continue;
-        s.dot((float)(c.mPos.x * k + ox), (float)(oy - c.mPos.z * k), c.mInPits ? 5 : 8, c.mInPits ? FAINT : classLook(c.mVehicleClass).color);
+        const float x = (float)(c.mPos.x * k + ox), y = (float)(oy - c.mPos.z * k);
+        if (c.mInPits) { s.dot(x, y, 5, FAINT); continue; }
+        const bool rival = d.v.rel[REL_SIDE].car && !strncmp(c.mVehicleClass, d.v.rel[REL_SIDE].car->mVehicleClass, 32);  // nasza klasa z miejscem
+        s.dot(x, y, rival ? 16.f : 9.f, classLook(c.mVehicleClass).color);
+        if (rival) { int place = 1; for (int j = 0; j < d.count; j++) place += !strncmp(d.veh[j].mVehicleClass, c.mVehicleClass, 32) && d.veh[j].mPlace < c.mPlace; s.text(x - 9, y - 8.5f, 18, 17, F_TITLE, A_CENTER, WHITE, L"%d", place); }
     }
     if (me) {
         const float x = (float)(me->mPos.x * k + ox), y = (float)(oy - me->mPos.z * k);
-        s.dot(x, y, 15, WHITE); s.dot(x, y, 10, g_accent);
+        s.dot(x, y, 20, WHITE); s.dot(x, y, 16, g_me); s.text(x - 9, y - 8.5f, 18, 17, F_TITLE, A_CENTER, WHITE, L"%d", d.v.classPlace);
     }
 }
 
@@ -495,36 +521,28 @@ inline const wchar_t* skyName(int k) {
     return k >= 0 && k <= 10 ? N[k] : L"Pogoda";
 }
 inline void buildWeather(Scene& s, const Data& d) {
-    const auto& in = d.info;
-    const bool fc = d.rest.fc[0].sky >= 0;
-    s.reset(270, fc ? 116.f : 72.f);
-    s.title(skyName(in.mCloudCoverage));
-    const int tod = (int)clampd(in.mTimeOfDay, 0, 86399);
-    s.text(180, 5, 80, 19, F_TEXT, A_RIGHT, WHITE, L"%02d:%02d", tod / 3600, tod / 60 % 60);
+    const auto& in = d.info; const bool fc = d.rest.fc[0].sky >= 0;
+    s.reset(290, fc ? 128.f : 78.f);
+    s.title(L"POGODA"); s.text(120, 7, 156, 20, F_SMALL, A_RIGHT, WHITE, L"%ls", skyName(in.mCloudCoverage));
     const double rain = clampd(in.mRaining, 0, 1) * 100;
     static const wchar_t* const GRIP[] = {L"zielony", L"niski", L"średni", L"wysoki", L"pełny"};
-    const struct { const wchar_t* l; wchar_t v[12]; COLORREF c; } cell[5] = {{L"TOR", {}, WHITE}, {L"POWIETRZE", {}, WHITE}, {L"DESZCZ", {}, rain > 0.5 ? BLUE : WHITE},
-                                                           {L"MOKRO", {}, d.v.wet > 1 ? BLUE : WHITE}, {L"GRIP", {}, WHITE}};
+    static const wchar_t* const H[] = {L"TOR", L"POW.", L"DESZCZ", L"MOKRO", L"GRIP"};
+    const double val[] = {in.mTrackTemp, in.mAmbientTemp, rain, d.v.wet};
     for (int i = 0; i < 5; i++) {
-        const float x = 6 + i * 52.f;
-        s.text(x, 27, 50, 15, F_TITLE, A_CENTER, FAINT, L"%ls", i == 1 ? L"POW." : cell[i].l);
-        const COLORREF c = cell[i].c;
-        if (i == 0) s.text(x, 41, 50, 22, F_NUM, A_CENTER, c, L"%.0f°", in.mTrackTemp);
-        else if (i == 1) s.text(x, 41, 50, 22, F_NUM, A_CENTER, c, L"%.0f°", in.mAmbientTemp);
-        else if (i == 2) s.text(x, 41, 50, 22, F_NUM, A_CENTER, c, L"%.0f%%", rain);
-        else if (i == 3) s.text(x, 41, 50, 22, F_NUM, A_CENTER, c, L"%.0f%%", d.v.wet);
-        else s.text(x, 41, 50, 22, F_SMALL, A_CENTER, c, L"%ls", in.mTrackGripLevel < 5 ? GRIP[in.mTrackGripLevel] : L"–");
+        const float x = 8 + i * 55.f;
+        s.text(x, 31, 54, 15, F_TITLE, A_CENTER, DIM, L"%ls", H[i]);
+        if (i < 4) s.text(x, 45, 54, 24, F_NUM, A_CENTER, i > 1 && val[i] > 0.5 ? BLUE : WHITE, i < 2 ? L"%.0f°" : L"%.0f%%", val[i]);
+        else s.text(x, 45, 54, 24, F_SMALL, A_CENTER, WHITE, L"%ls", in.mTrackGripLevel < 5 ? GRIP[in.mTrackGripLevel] : L"–");
     }
     if (!fc) return;
     // Prognoza: 5 punktow sesji; podswietlony ten, w ktorym jestesmy.
     const int now = in.mEndET > 1 ? (int)clampd(in.mCurrentET / in.mEndET * 5, 0, 4) : 0;
     static const wchar_t* const W[] = {L"START", L"25%", L"50%", L"75%", L"META"};
     for (int i = 0; i < 5; i++) {
-        const float x = 8 + i * 51.2f;
-        const auto& f = d.rest.fc[i];
-        s.rect(x, 69, 49, 39, i == now ? g_accent : WHITE, 5, i == now ? 60 : 11);
-        s.text(x, 70, 49, 15, F_TITLE, A_CENTER, DIM, L"%ls", W[i]);
-        s.text(x, 84, 49, 20, F_TEXT, A_CENTER, f.rain > 50 ? BLUE : f.rain > 15 ? AMBER : WHITE, L"%.0f%%", f.rain);
+        const float x = 10 + i * 54.4f; const auto& f = d.rest.fc[i];
+        s.rect(x, 76, 51, 43, WHITE, 6, i == now ? 52 : 14);
+        const float h = (float)(f.rain / 100 * 43); if (h >= 1) s.rect(x, 119 - h, 51, h, BLUE, 6, 100);
+        s.text(x, 78, 51, 16, F_TITLE, A_CENTER, i == now ? WHITE : DIM, L"%ls", W[i]); s.text(x, 94, 51, 22, F_TEXT, A_CENTER, WHITE, L"%.0f%%", f.rain);
     }
 }
 
@@ -532,18 +550,17 @@ inline void buildWeather(Scene& s, const Data& d) {
 inline void buildRadar(Scene& s, const Data& d) {
     s.reset(150, 190);
     const float cx = 75, cy = 95, m = 6.2f;  // piksele na metr
+    for (float r : {38.f, 76.f}) for (int i = 0; i < 24; i++) { const float a = i * 0.2618f, b = a + 0.16f; s.line(cx + r * std::cos(a) * .85f, cy + r * std::sin(a), cx + r * std::cos(b) * .85f, cy + r * std::sin(b), 1, WHITE, 26); }
     bool left = false, right = false;
     for (int i = 0; i < d.radar.n; i++) {
         const RadarCar c = {std::floor(d.radar.car[i].right * 10) / 10, std::floor(d.radar.car[i].ahead * 10) / 10};
         const bool side = std::fabs(c.ahead) < 5.0f;
-        left |= besideOf(c) == 1;
-        right |= besideOf(c) == 2;
-        const float dist = std::fabs(c.ahead);
-        s.rect(cx + c.right * m - 6.5f, cy - c.ahead * m - 15, 13, 30, side ? RED : dist < 9 ? AMBER : RGB(190, 198, 212), 4);
+        left |= besideOf(c) == 1; right |= besideOf(c) == 2;
+        s.rect(cx + c.right * m - 6.5f, cy - c.ahead * m - 15, 13, 30, side ? RED : std::fabs(c.ahead) < 9 ? AMBER : RGB(196, 202, 214), 4);
     }
-    if (left) s.rect(5, 14, 6, 162, RED, 3);
-    if (right) s.rect(139, 14, 6, 162, RED, 3);
-    s.rect(cx - 6.5f, cy - 15, 13, 30, g_accent, 4);
+    if (left) s.grad(4, 14, 34, 162, RED, 210, RED, 0, 5);
+    if (right) s.grad(112, 14, 34, 162, RED, 0, RED, 210, 5);
+    s.rect(cx - 6.5f, cy - 15, 13, 30, WHITE, 4);
 }
 
 // ---------- uszkodzenia ----------
@@ -553,62 +570,55 @@ inline bool anyDamage(const Data& d) {
     return d.t.mDetached || d.rest.aero > 0.005 || d.rest.susp > 0.005 || d.t.mOverheating;
 }
 inline void buildDamage(Scene& s, const Data& d) {
-    s.reset(140, 152);
+    s.reset(240, 168);
     s.title(L"USZKODZENIA");
+    // Stany jak w grze: szary = w porzadku, zolty = lekko, czerwony = mocno, migajacy = czegos brakuje.
     // Kolejnosc wgniecen w LMU: 0 przod, dalej przeciwnie do wskazowek zegara (1 = lewy przod).
-    static const struct { int k; float x, y, w, h; } P[] = {{1, 45, 28, 12, 18}, {0, 59, 28, 22, 10}, {7, 83, 28, 12, 18}, {2, 45, 50, 9, 26},
-                                                            {6, 86, 50, 9, 26}, {3, 45, 80, 12, 18}, {4, 59, 88, 22, 10}, {5, 83, 80, 12, 18}};
+    static const struct { int k; float x, y, w, h; } P[] = {{1, 32, 40, 14, 20}, {0, 48, 38, 24, 12}, {7, 74, 40, 14, 20}, {2, 32, 64, 11, 32}, {6, 77, 64, 11, 32}, {3, 32, 100, 14, 20}, {4, 48, 112, 24, 12}, {5, 74, 100, 14, 20}};
+    s.rect(46, 54, 28, 54, WHITE, 8, 26);
     for (const auto& p : P) {
-        const int sev = p.k == 4 && d.t.mDetached ? 2 : d.t.mDentSeverity[p.k];
-        s.rect(p.x, p.y, p.w, p.h, sev > 1 ? RED : sev ? AMBER : RGB(64, 72, 88), 3);
+        const bool gone = p.k == 4 && d.t.mDetached; const int sev = d.t.mDentSeverity[p.k];
+        s.rect(p.x, p.y, p.w, p.h, gone ? (d.blink ? RED : BLACK) : sev > 1 ? RED : sev ? AMBER : RGB(92, 97, 110), 4);
     }
-    for (int i = 0; i < 4; i++) {
-        const auto& w = d.t.mWheels[i];
-        s.rect(i & 1 ? 99.f : 33.f, i & 2 ? 76.f : 32.f, 8, 18, w.mDetached || w.mFlat ? RED : FAINT, 2);
-    }
+    for (int i = 0; i < 4; i++) { const auto& w = d.t.mWheels[i]; s.rect(i & 1 ? 92.f : 19.f, i & 2 ? 94.f : 44.f, 9, 22, w.mDetached || w.mFlat ? RED : FAINT, 3); }
     const auto row = [&](float y, const wchar_t* l, double x) {
-        s.text(12, y, 70, 18, F_SMALL, A_LEFT, DIM, L"%ls", l);
-        if (x < 0) s.text(70, y, 58, 18, F_TEXT, A_RIGHT, FAINT, L"–");
-        else s.text(70, y, 58, 18, F_TEXT, A_RIGHT, x > 0.2 ? RED : x > 0.005 ? AMBER : GREEN, L"%.0f%%", x * 100);
+        s.text(118, y, 70, 18, F_SMALL, A_LEFT, DIM, L"%ls", l);
+        if (x < 0) s.text(166, y, 60, 18, F_TEXT, A_RIGHT, FAINT, L"–"); else s.text(166, y, 60, 18, F_TEXT, A_RIGHT, x > 0.2 ? RED : x > 0.005 ? AMBER : GREEN, L"%.0f%%", x * 100);
     };
-    if (d.t.mOverheating) s.pill(12, 106, 116, 17, RED, WHITE, F_TITLE, L"PRZEGRZANIE");
-    else row(106, L"Aero", d.rest.aero);
-    row(126, L"Zawieszenie", d.rest.susp);
+    row(42, L"Aero", d.rest.aero); row(64, L"Zawiesz.", d.rest.susp);
+    s.text(118, 86, 60, 18, F_SMALL, A_LEFT, DIM, L"Silnik"); s.text(150, 86, 76, 18, F_TEXT, A_RIGHT, d.t.mOverheating ? RED : GREEN, d.t.mOverheating ? L"gorący" : L"w normie");
+    s.text(118, 108, 60, 18, F_SMALL, A_LEFT, DIM, L"Części"); s.text(150, 108, 76, 18, F_TEXT, A_RIGHT, d.t.mDetached ? RED : GREEN, d.t.mDetached ? L"brakuje" : L"komplet");
+    int hit = 0; for (int x : d.t.mDentSeverity) hit += x > 0;
+    s.rect(14, 136, 212, 1, LINE); s.text(14, 140, 140, 20, F_SMALL, A_LEFT, DIM, L"Uderzone miejsca"); s.text(150, 140, 76, 20, F_TEXT, A_RIGHT, WHITE, L"%d", hit);
 }
 
 // ---------- po postoju ----------
 inline void buildPitOut(Scene& s, const Data& d) {
     const PitOut& o = d.v.out;
-    s.reset(300, 112);
+    s.reset(330, 124);
     s.title(L"PO POSTOJU");
-    if (!o.ok) { s.text(12, 40, 276, 40, F_TEXT, A_CENTER, FAINT, L"tylko w wyścigu"); return; }
-    s.text(150, 5, 140, 19, F_SMALL, A_RIGHT, DIM, o.measured ? L"strata %.0f s" : L"strata ok. %.0f s", o.loss);
-    s.text(12, 30, 80, 40, F_BIG, A_CENTER, WHITE, L"P%d", o.classPlace);
-    s.text(12, 70, 80, 16, F_SMALL, A_CENTER, DIM, L"w klasie");
-    if (o.lost > 0) s.text(12, 87, 80, 18, F_TEXT, A_CENTER, RED, L"–%d", o.lost);
-    else s.text(12, 87, 80, 18, F_SMALL, A_CENTER, GREEN, L"bez strat");
+    if (!o.ok) { s.text(12, 44, 306, 40, F_SMALL, A_CENTER, FAINT, L"tylko w wyścigu"); return; }
+    s.text(170, 7, 146, 20, F_SMALL, A_RIGHT, DIM, o.measured ? L"strata %.0f s" : L"strata ok. %.0f s", o.loss);
+    s.text(10, 40, 80, 42, F_BIG, A_CENTER, WHITE, L"P%d", o.classPlace);
+    if (o.lost > 0) { s.arrow(36, 96, false, RED); s.text(44, 86, 40, 20, F_TEXT, A_LEFT, RED, L"%d", o.lost); } else s.text(10, 86, 80, 20, F_SMALL, A_CENTER, GREEN, L"bez strat");
     // Miedzy kim wyjedziesz na tor (dowolna klasa).
-    const struct { const LMUVehicleScoring* c; int place; double gap; float y; } row[2] = {{o.ahead, o.aheadPlace, o.gapAhead, 30}, {o.behind, o.behindPlace, -o.gapBehind, 78}};
+    const struct { const LMUVehicleScoring* c; double gap; float y; } row[2] = {{o.ahead, o.gapAhead, 34}, {o.behind, -o.gapBehind, 90}};
     for (const auto& q : row) {
-        s.rect(100, q.y, 192, 25, WHITE, 5, 12);
-        if (!q.c) { s.text(100, q.y, 192, 25, F_SMALL, A_CENTER, FAINT, L"pusto"); continue; }
-        wchar_t name[24]; driverName(*q.c, name);
-        classBadge(s, 104, q.y + 3.5f, *q.c, q.place);
-        s.text(138, q.y, 98, 25, F_TEXT, A_LEFT | A_CUT, WHITE, L"%ls", name);
-        const bool close = std::fabs(q.gap) < 2;
-        s.text(236, q.y, 50, 25, F_TEXT, A_RIGHT, close ? AMBER : DIM, L"%+.1f", q.gap);
+        s.rect(96, q.y, 226, 26, WHITE, 5, 14);
+        if (!q.c) { s.text(96, q.y, 226, 26, F_SMALL, A_CENTER, FAINT, L"pusto"); continue; }
+        wchar_t name[24], num[8]; driverName(*q.c, name); carNumber(*q.c, num);
+        s.chip(102, q.y + 4, 34, 18, classLook(q.c->mVehicleClass).color, WHITE, F_TEXT, num[0] ? num + 1 : L"–");
+        s.text(142, q.y, 122, 26, F_TEXT, A_LEFT | A_CUT, WHITE, L"%ls", name);
+        s.text(262, q.y, 52, 26, F_TEXT, A_RIGHT, std::fabs(q.gap) < 2 ? AMBER : DIM, L"%+.1f", q.gap);
     }
-    s.grad(100, 57, 192, 19, g_accent, 110, g_accent, 14, 5);
-    s.text(108, 57, 180, 19, F_TITLE, A_LEFT, WHITE, L"TY");
+    s.rect(96, 63, 226, 24, g_me, 5); s.text(108, 63, 180, 24, F_TEXT, A_LEFT, WHITE, L"Ty");
 }
 
 // ---------- podpowiedz w trybie ustawiania ----------
 inline void buildHint(Scene& s, const Data& d) {
-    s.reset(500, 104);
-    s.text(10, 8, 480, 26, F_NUM, A_CENTER, WHITE, L"USTAWIASZ UKŁAD:");
-    s.pill(165, 34, 170, 22, g_accent, BLACK, F_TEXT, d.layoutName);
-    s.text(10, 62, 250, 16, F_SMALL, A_RIGHT, DIM, L"przeciągnij = przesuń  ·  ");
-    s.text(260, 62, 230, 16, F_SMALL, A_LEFT, DIM, L" kółko = rozmiar panelu");
-    s.text(10, 81, 250, 16, F_SMALL, A_RIGHT, DIM, L"prawy przycisk = menu  ·  ");
-    s.text(260, 81, 230, 16, F_SMALL, A_LEFT, g_accent, L" Ctrl+Shift+F9 = gotowe");
+    s.reset(500, 116);
+    s.text(10, 8, 480, 24, F_HEAD, A_CENTER, DIM, L"USTAWIASZ UKŁAD");
+    s.chip(165, 34, 170, 26, g_me, WHITE, F_NUM, d.layoutName);
+    s.text(10, 68, 250, 18, F_SMALL, A_RIGHT, DIM, L"przeciągnij = przesuń  ·  "); s.text(260, 68, 230, 18, F_SMALL, A_LEFT, DIM, L" kółko = rozmiar");
+    s.text(10, 89, 250, 18, F_SMALL, A_RIGHT, DIM, L"prawy przycisk = menu  ·  "); s.text(260, 89, 230, 18, F_SMALL, A_LEFT, WHITE, L" Ctrl+Shift+F9 = gotowe");
 }

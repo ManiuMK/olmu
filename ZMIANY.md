@@ -1,5 +1,14 @@
 # Zmiany
 
+## 2.0.0
+
+- Zupełnie nowy wygląd overlayów: grafitowe panele, numery aut w kolorach klas, Twój wiersz na czerwono (kolor do wyboru).
+- Klasyfikacja i auta w pobliżu pokazują opony, energię, markę, kary, awans od startu i odstęp do auta przed każdym rywalem.
+- Nowy panel sesji. Więcej danych w pozostałych: bieżący czas okrążenia, cel oszczędzania na okrążenie lub dwa więcej, stan opon na mecie, kontrolki, energia i bateria na desce, miejsca aut na mapie.
+- Klasa LMGT3 jest pomarańczowa, tak jak w grze.
+- Nowy launcher: pulpit z wykresem tempa sesji, podgląd każdego overlaya na żywo i miniatura ekranu, na której przesuwa się je myszą.
+- Położenia paneli ustawiają się od nowa, bo mają inne wymiary. To, które są włączone, zostaje.
+
 ## 1.1.0
 
 - Launcher: jedno okno ze wszystkim na swoim miejscu. Start pokazuje, czego brakuje, i uruchamia grę; osobne strony mają rozmowa, panele, głos, AI i ustawienia.

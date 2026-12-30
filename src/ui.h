@@ -7,16 +7,15 @@
 #include <cwchar>
 #include <initializer_list>
 
-constexpr COLORREF WHITE = RGB(244, 246, 250), DIM = RGB(142, 151, 168), FAINT = RGB(84, 92, 108), LINE = RGB(38, 44, 56),
-                   GREEN = RGB(46, 222, 128), RED = RGB(255, 72, 82), AMBER = RGB(255, 190, 40), BLUE = RGB(62, 142, 255),
-                   PURPLE = RGB(198, 96, 255), BLACK = RGB(8, 10, 14);
-extern COLORREF g_accent;
+constexpr COLORREF WHITE = RGB(244, 246, 250), DIM = RGB(152, 158, 170), FAINT = RGB(96, 101, 113), LINE = RGB(58, 61, 69),
+                   GREEN = RGB(46, 200, 104), RED = RGB(255, 78, 84), AMBER = RGB(247, 170, 44), BLUE = RGB(72, 146, 250),
+                   PURPLE = RGB(178, 96, 250), BLACK = RGB(14, 15, 18);
+extern COLORREF g_accent, g_me;  // kolor przewodni; kolor wiersza gracza
 
-enum Font { F_TITLE, F_SMALL, F_TEXT, F_NUM, F_BIG, F_HUGE, F_COUNT };
+enum Font { F_TITLE, F_SMALL, F_TEXT, F_NUM, F_BIG, F_HUGE, F_HEAD, F_MID, F_COUNT };
 constexpr struct { int size, weight, spacing; const wchar_t* face; } FONTS[F_COUNT] = {
-    {12, FW_SEMIBOLD, 1, L"Barlow Condensed SemiBold"}, {14, FW_MEDIUM, 0, L"Barlow Condensed Medium"},
-    {17, FW_SEMIBOLD, 0, L"Barlow Condensed SemiBold"}, {20, FW_BOLD, 0, L"Barlow Condensed"},
-    {36, FW_BOLD, 0, L"Barlow Condensed"},              {70, FW_BOLD, 0, L"Barlow Condensed"}};
+    {11, FW_SEMIBOLD, 1, L"Barlow SemiBold"}, {13, FW_MEDIUM, 0, L"Barlow Medium"}, {14, FW_SEMIBOLD, 0, L"Barlow SemiBold"}, {17, FW_SEMIBOLD, 0, L"Barlow SemiBold"},
+    {38, FW_BOLD, 0, L"Barlow Condensed"},    {62, FW_BOLD, 0, L"Barlow Condensed"}, {12, FW_SEMIBOLD, 1, L"Barlow SemiBold"}, {23, FW_BOLD, 0, L"Barlow Condensed"}};
 enum : UINT { A_LEFT = DT_LEFT, A_CENTER = DT_CENTER, A_RIGHT = DT_RIGHT, A_CUT = DT_END_ELLIPSIS };
 
 struct PathData { int n, version; float x[1200], y[1200]; };  // NAN = przerwa w linii
@@ -33,7 +32,7 @@ struct Op {
 };
 
 struct Scene {
-    static constexpr int MAX = 340;
+    static constexpr int MAX = 560;
     float w, h;  // rzeczywisty rozmiar tresci; reszta okna jest pusta
     int n;
     bool bare;   // bez tla panelu
@@ -66,9 +65,22 @@ struct Scene {
         _vsnwprintf(o.text, 27, fmt, ap);
         va_end(ap);
     }
-    void title(const wchar_t* t) {  // pasek z nazwa panelu
-        rect(10, 9, 3, 11, g_accent, 1.5f);
-        text(18, 5, w - 28, 19, F_TITLE, A_LEFT, DIM, L"%ls", t);
+    static constexpr float HEAD = 32;  // tu zaczyna sie tresc pod nazwa panelu
+    void title(const wchar_t* t) { text(14, 7, w - 28, 20, F_HEAD, A_LEFT, RGB(168, 174, 186), L"%ls", t); }
+    void chip(float x, float y, float ww, float hh, COLORREF c, COLORREF ink, Font f, const wchar_t* t) { rect(x, y, ww, hh, c, 4); text(x, y, ww, hh, f, A_CENTER, ink, L"%ls", t); }
+    void bolt(float x, float y, COLORREF c) { line(x + 3, y, x, y + 5.2f, 1.7f, c); line(x, y + 5.2f, x + 4, y + 4.8f, 1.5f, c); line(x + 4, y + 4.8f, x + 1, y + 10, 1.7f, c); }
+    void label(float x, float y, float ww, UINT al, const wchar_t* t) { text(x, y, ww, 14, F_TITLE, al, DIM, L"%ls", t); }
+    void arrow(float x, float y, bool up, COLORREF c) {  // zysk lub strata pozycji
+        const float a = up ? 2.4f : -2.4f;
+        line(x - 3.2f, y + a, x, y - a, 2, c); line(x, y - a, x + 3.2f, y + a, 2, c);
+    }
+    // Opona w pierscieniu w kolorze mieszanki.
+    void tyre(float cx, float cy, int comp) {
+        static const COLORREF C[] = {RGB(255, 74, 74), RGB(255, 204, 40), RGB(240, 243, 248), RGB(70, 150, 255)};
+        static const wchar_t* const L_[] = {L"S", L"M", L"H", L"W"};
+        if (comp < 0 || comp > 3) { dot(cx, cy, 16, LINE); return; }
+        dot(cx, cy, 17, C[comp]); dot(cx, cy, 12.5f, BLACK);
+        text(cx - 9, cy - 8.5f, 18, 17, F_TITLE, A_CENTER, C[comp], L"%ls", L_[comp]);
     }
     void pill(float x, float y, float ww, float hh, COLORREF c, COLORREF ink, Font f, const wchar_t* t) {
         rect(x, y, ww, hh, c, 4);
@@ -103,18 +115,27 @@ public:
             font_[i] = CreateFontW(-(int)(FONTS[i].size * k + 0.5), 0, 0, 0, FONTS[i].weight, 0, 0, 0, DEFAULT_CHARSET, 0, 0,
                                    ANTIALIASED_QUALITY, DEFAULT_PITCH, FONTS[i].face);
     }
+    // Piksele po render(): kolor pomnozony przez alfe. Uzywa ich tez podglad w launcherze.
+    const DWORD* pixels() const { return px_; }
+    int width() const { return w_; }
+    int height() const { return ch_; }
     void present(HWND hwnd, const Scene& s, BYTE bgAlpha, bool edit) {
-        if (!dc_ || !px_ || !cov_) return;
+        if (!render(s, bgAlpha, edit)) return;
+        SIZE sz{w_, ch_}; POINT zero{0, 0};
+        BLENDFUNCTION bf{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
+        UpdateLayeredWindow(hwnd, nullptr, nullptr, &sz, dc_, &zero, 0, &bf, ULW_ALPHA);
+    }
+    bool render(const Scene& s, BYTE bgAlpha, bool edit) {
+        if (!dc_ || !px_ || !cov_) return false;
         ch_ = clampi((int)(s.h * k_ + 0.5), 1, h_);
-        const float R = (float)(9 * k_);
+        const float R = (float)(8 * k_);
         // Tlo: delikatny gradient w pionie.
         for (int y = 0; y < ch_; y++) {
             const int t = y * 255 / ch_;
-            const DWORD c = s.bare ? 0 : rgb(23 - 11 * t / 255, 27 - 12 * t / 255, 36 - 16 * t / 255);
+            const DWORD c = s.bare ? 0 : rgb(37 - 16 * t / 255, 38 - 16 * t / 255, 43 - 18 * t / 255);
             for (DWORD *p = px_ + (size_t)y * w_, *e = p + w_; p < e; p++) *p = c;
         }
         memset(cov_, s.bare ? 0 : bgAlpha, (size_t)w_ * ch_);
-        if (!s.bare) fill(0, 0, (float)w_, 1, 0, rgb(255, 255, 255), rgb(255, 255, 255), 22, 22);  // jasna krawedz u gory
         // Ksztalty najpierw, tekst na koncu: GDI i wlasne piksele nie musza sie przeplatac.
         for (int i = 0; i < s.n; i++) shape(s.op[i]);
         for (int i = 0; i < s.n; i++) {
@@ -145,9 +166,7 @@ public:
                 }
             }
         }
-        SIZE sz{w_, ch_}; POINT zero{0, 0};
-        BLENDFUNCTION bf{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
-        UpdateLayeredWindow(hwnd, nullptr, nullptr, &sz, dc_, &zero, 0, &bf, ULW_ALPHA);
+        return true;
     }
 
 private:

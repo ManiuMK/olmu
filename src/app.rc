@@ -5,7 +5,12 @@
 10 RCDATA "fonts/barlow-medium.ttf"
 11 RCDATA "fonts/barlow-semibold.ttf"
 12 RCDATA "fonts/barlow-bold.ttf"
+13 RCDATA "fonts/barlow-condensed-bolditalic.ttf"
+14 RCDATA "fonts/barlow-wide-medium.ttf"
+15 RCDATA "fonts/barlow-wide-semibold.ttf"
 20 RCDATA "voice.pak"
+40 RCDATA "img/hero.jpg"
+41 RCDATA "img/tlo.jpg"
 
 30 DIALOGEX 0, 0, 300, 178
 STYLE DS_MODALFRAME | DS_CENTER | DS_SETFONT | WS_POPUP | WS_CAPTION | WS_SYSMENU

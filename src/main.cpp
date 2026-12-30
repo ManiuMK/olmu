@@ -3,7 +3,9 @@
 #ifndef UNICODE
 #define UNICODE
 #endif
+#ifndef _WIN32_WINNT
 #define _WIN32_WINNT 0x0A00
+#endif
 #include <windows.h>
 #include <windowsx.h>
 #include <shellapi.h>
@@ -16,7 +18,7 @@
 #include "talk.h"
 #include "update.h"
 
-COLORREF g_accent = RGB(0, 214, 190);
+COLORREF g_accent = RGB(0, 214, 190), g_me = RGB(222, 28, 42);
 
 // ---------- odczyt pamieci gry ----------
 class Reader {
@@ -58,6 +60,14 @@ public:
         }
         s.tele = tl.telemInfo[idx];
         idx_ = idx;
+        for (int i = 0; i < s.count; i++) {  // opony, energia i marka kazdego auta
+            int j = i;
+            if (tl.telemInfo[j].mID != s.veh[i].mID) for (j = 0; j < s.count && tl.telemInfo[j].mID != s.veh[i].mID; j++) {}
+            CarX& x = s.x[i]; x = {255, 0, {}};
+            char model[31] = {}, team[65] = {}; memcpy(team, s.veh[i].mVehicleName, 64);
+            if (j < s.count) { const auto& t = tl.telemInfo[j]; x.comp = t.mWheels[0].mCompoundType; x.ve = t.mVirtualEnergy; memcpy(model, t.mVehicleModel, 30); }
+            brandOf(model, team, x.brand);
+        }
         MemoryBarrier();
         return s.info.mCurrentET == before && et() == before && s.tele.mID == id;
     }
@@ -136,7 +146,7 @@ public:
 };
 
 // ---------- panele i okna ----------
-enum { P_MAIN, P_LIFT, P_STAND, P_REL, P_DASH, P_INPUT, P_FUEL, P_STRAT, P_TYRES, P_LAPS, P_MAP, P_WEATHER, P_RADAR, P_DAMAGE, P_PITOUT, P_HINT, P_COUNT };
+enum { P_MAIN, P_LIFT, P_STAND, P_REL, P_DASH, P_INPUT, P_FUEL, P_STRAT, P_TYRES, P_LAPS, P_MAP, P_WEATHER, P_RADAR, P_DAMAGE, P_PITOUT, P_SESSION, P_HINT, P_COUNT };
 constexpr int P_MENU = P_HINT;  // tyle paneli jest w menu; podpowiedz widac tylko przy ustawianiu
 struct PanelDef {
     const wchar_t *key, *label;
@@ -145,22 +155,23 @@ struct PanelDef {
     void (*build)(Scene&, const Data&);
 };
 constexpr PanelDef DEFS[P_COUNT] = {
-    {L"dash", L"Główny: delta, czasy, flagi", 380, 118, 770, 20, 150, buildMain},
-    {L"lift", L"Pasek LIFT (gdy trzeba)", 380, 46, 770, 146, 0, buildLift},
-    {L"standings", L"Klasyfikacja", 410, 660, 20, 20, 1000, buildStandings},
-    {L"relative", L"Auta w pobliżu", 410, 192, 20, 868, 150, buildRelative},
-    {L"cockpit", L"Deska: bieg, obroty, TC/ABS", 380, 152, 770, 908, 0, buildDash},
-    {L"inputs", L"Pedały i kierownica", 300, 92, 1160, 968, 0, buildInputs},
-    {L"fuel", L"Paliwo i energia", 270, 130, 1630, 758, 500, buildFuel},
-    {L"strategy", L"Strategia i tankowanie", 270, 152, 1630, 598, 500, buildStrategy},
-    {L"tyres", L"Opony", 270, 164, 1630, 896, 1000, buildTyres},
-    {L"laps", L"Okrążenia i sektory", 270, 190, 1630, 400, 500, buildLaps},
-    {L"map", L"Mapa toru", 270, 230, 1630, 20, 500, buildMap},
-    {L"weather", L"Pogoda i prognoza", 270, 116, 1630, 266, 2000, buildWeather},
-    {L"radar", L"Radar (gdy ktoś jest obok)", 150, 190, 885, 700, 0, buildRadar},
-    {L"damage", L"Uszkodzenia (gdy są)", 140, 152, 1470, 908, 500, buildDamage},
-    {L"pitout", L"Po postoju (gdy czeka cię boks)", 300, 112, 450, 948, 500, buildPitOut},
-    {L"hint", L"", 500, 104, 710, 440, 0, buildHint},
+    {L"dash", L"Delta, flagi i kary", 300, 140, 810, 16, 150, buildMain},
+    {L"lift", L"Pasek LIFT (gdy trzeba)", 360, 46, 780, 164, 0, buildLift},
+    {L"standings", L"Klasyfikacja", 600, 720, 16, 92, 1000, buildStandings},
+    {L"relative", L"Auta w pobliżu", 440, 203, 1126, 861, 150, buildRelative},
+    {L"cockpit", L"Deska: bieg, obroty, TC/ABS", 360, 238, 754, 826, 0, buildDash},
+    {L"inputs", L"Pedały i kierownica", 440, 108, 1126, 743, 0, buildInputs},
+    {L"fuel", L"Paliwo i energia", 290, 300, 1614, 367, 500, buildFuel},
+    {L"strategy", L"Strategia i tankowanie", 290, 154, 1614, 677, 500, buildStrategy},
+    {L"tyres", L"Opony", 330, 226, 16, 838, 1000, buildTyres},
+    {L"laps", L"Okrążenia i sektory", 290, 341, 1614, 16, 100, buildLaps},
+    {L"map", L"Mapa toru", 290, 223, 1614, 841, 500, buildMap},
+    {L"weather", L"Pogoda i prognoza", 290, 128, 1314, 16, 2000, buildWeather},
+    {L"radar", L"Radar (gdy ktoś jest obok)", 150, 190, 885, 620, 0, buildRadar},
+    {L"damage", L"Uszkodzenia (gdy są)", 240, 168, 1360, 154, 500, buildDamage},
+    {L"pitout", L"Po postoju (gdy czeka cię boks)", 330, 124, 356, 940, 500, buildPitOut},
+    {L"session", L"Sesja: czas, pozycja, okrążenie", 500, 66, 16, 16, 500, buildSession},
+    {L"hint", L"", 500, 116, 710, 440, 0, buildHint},
 };
 
 struct Panel {
@@ -185,8 +196,8 @@ struct Place { bool enabled; int x, y, size; };
 constexpr int LAYOUTS = 3;
 constexpr struct { const wchar_t *key, *label, *title; } LAYOUT_DEF[LAYOUTS] = {
     {L"practice", L"Trening", L"TRENING"}, {L"qualify", L"Kwalifikacje", L"KWALIFIKACJE"}, {L"race", L"Wyścig", L"WYŚCIG"}};
-constexpr int SCALES[] = {75, 100, 125, 150, 200}, LAYOUT = 2;
-enum { ID_EDIT = 1, ID_EXIT, ID_RESET, ID_FOCUS, ID_AUTO, ID_COPY, ID_VOICE, ID_SPOTTER, ID_BEEP, ID_TEST, ID_RADIO, ID_WINVOICE, ID_PANEL = 100, ID_SCALE = 200, ID_LAYOUT = 300, ID_TONE = 400, ID_HUMOR = 500, ID_AIMODE = 520, ID_MODEL = 540, ID_KEY = 560, ID_AITEST, ID_TALK = 580, ID_LEARN, ID_UNLEARN, ID_EARS, ID_AIERR, ID_GETVOICE, ID_LOGIN, ID_UPDATE = 600, ID_AUTOUPDATE, ID_LAUNCHER = 620, ID_GAME, ID_AUTOSTART, ID_FOLDER, ID_SEND, ID_ACCENT = 630, ID_ASK = 640, ID_NAV = 700, ID_SLIDE = 720 };
+constexpr int SCALES[] = {75, 100, 125, 150, 200}, LAYOUT = 3;
+enum { ID_EDIT = 1, ID_EXIT, ID_RESET, ID_FOCUS, ID_AUTO, ID_COPY, ID_VOICE, ID_SPOTTER, ID_BEEP, ID_TEST, ID_RADIO, ID_WINVOICE, ID_PANEL = 100, ID_SCALE = 200, ID_LAYOUT = 300, ID_TONE = 400, ID_HUMOR = 500, ID_AIMODE = 520, ID_MODEL = 540, ID_KEY = 560, ID_AITEST, ID_TALK = 580, ID_LEARN, ID_UNLEARN, ID_EARS, ID_AIERR, ID_GETVOICE, ID_LOGIN, ID_UPDATE = 600, ID_AUTOUPDATE, ID_LAUNCHER = 620, ID_GAME, ID_AUTOSTART, ID_FOLDER, ID_SEND, ID_ACCENT = 630, ID_ASK = 640, ID_ME = 650, ID_NAV = 700, ID_SLIDE = 720, ID_PICK = 740, ID_THUMB = 760, ID_LAPS = 800 };
 constexpr const wchar_t* HUMOR[] = {L"Poważny", L"Czasem zażartuje", L"Komik"};
 enum { AI_OFF, AI_KEY, AI_3LAPS, AI_LAP, AI_MODES };
 constexpr const wchar_t* AI_MODE[AI_MODES] = {L"Wyłączone", L"Tylko gdy pytam (rozmowa, Ctrl+Shift+F10)", L"Gdy pytam, co 3 okrążenia i na mecie", L"Gdy pytam, co okrążenie i na mecie"};
@@ -241,7 +252,7 @@ static Scene g_scene;
 static HWND g_main;
 static UINT g_taskbarMsg, g_period;
 static wchar_t g_ini[MAX_PATH], g_dir[MAX_PATH];
-static int g_scale = 100, g_opacity = 82, g_maxSaving = 8;
+static int g_scale = 100, g_opacity = 88, g_maxSaving = 8;
 static double g_ratioIni = 0;
 static Updater g_update;
 static bool g_autoUpdate = true, g_updateReady = false;  // updateReady: jest nowsza wersja, czekamy z pytaniem, az nie bedzie jazdy
@@ -266,6 +277,7 @@ void saveSettings() {
     iniStr(L"overlay", L"scale", L"%d", g_scale);
     iniStr(L"overlay", L"opacity", L"%d", g_opacity);
     iniStr(L"overlay", L"accent", L"%02X%02X%02X", GetRValue(g_accent), GetGValue(g_accent), GetBValue(g_accent));
+    iniStr(L"overlay", L"my_row", L"%02X%02X%02X", GetRValue(g_me), GetGValue(g_me), GetBValue(g_me));
     iniStr(L"overlay", L"hide_when_unfocused", L"%d", g_hideUnfocused);
     iniStr(L"strategy", L"fuel_ratio", L"%.2f", g_ratioIni);
     iniStr(L"strategy", L"max_saving_percent", L"%d", g_maxSaving);
@@ -319,14 +331,17 @@ bool loadSettings() {  // true = nowy uklad, trzeba pokazac tryb ustawiania
     const int sh = GetSystemMetrics(SM_CYSCREEN);
     const bool fresh = iniGet(L"overlay", L"layout", 0) != LAYOUT;
     g_scale = (int)clampd(iniGet(L"overlay", L"scale", sh * 10 / 108), 50, 300);
-    if (fresh) g_scale = (int)clampd(sh * 10 / 108, 60, 300);
-    g_opacity = (int)clampd(iniGet(L"overlay", L"opacity", 82), 0, 100);
-    if (fresh) g_opacity = 82;
+    if (fresh) g_scale = (int)clampd(sh * 10 / 108, 60, 300);  // nowy wyglad: inne wymiary, wiec polozenia od nowa; wlaczone panele zostaja
+    g_opacity = (int)clampd(iniGet(L"overlay", L"opacity", 88), 0, 100);
+    if (fresh) g_opacity = 88;
     g_hideUnfocused = iniGet(L"overlay", L"hide_when_unfocused", 1) != 0;
     wchar_t b[16];
     GetPrivateProfileStringW(L"overlay", L"accent", L"00D6BE", b, 16, g_ini);
     const unsigned long c = wcstoul(b, nullptr, 16);
     g_accent = RGB(c >> 16 & 255, c >> 8 & 255, c & 255);
+    GetPrivateProfileStringW(L"overlay", L"my_row", L"DE1C2A", b, 16, g_ini);
+    const unsigned long r = wcstoul(b, nullptr, 16);
+    g_me = RGB(r >> 16 & 255, r >> 8 & 255, r & 255);
     GetPrivateProfileStringW(L"strategy", L"fuel_ratio", L"0", b, 16, g_ini);
     for (wchar_t* q = b; *q; q++) if (*q == L',') *q = L'.';
     g_ratioIni = clampd(wcstod(b, nullptr), 0, 2);  // 0 = czytaj z menu pitstopu w grze
@@ -358,7 +373,7 @@ bool loadSettings() {  // true = nowy uklad, trzeba pokazac tryb ustawiania
             wchar_t sec[40]; _snwprintf(sec, 40, L"%ls.%ls", LAYOUT_DEF[g_layout].key, DEFS[i].key);
             const bool on = iniGet(DEFS[i].key, L"enabled", 1) && !(i == P_STRAT && g_layout != 2);  // strategia ma sens w wyscigu
             place(i).enabled = i == P_HINT || iniGet(sec, L"enabled", on) != 0;
-            place(i).size = i == P_HINT ? 100 : (int)clampd(iniGet(sec, L"size", iniGet(DEFS[i].key, L"size", 100)), 50, 200);
+            place(i).size = i == P_HINT || fresh ? 100 : (int)clampd(iniGet(sec, L"size", iniGet(DEFS[i].key, L"size", 100)), 50, 200);
         }
         defaultPositions();
         if (!fresh) for (int i = 0; i < P_MENU; i++) {
@@ -423,7 +438,12 @@ void makeDemo(Data& d) {
         c.mPos = {(620 + 90 * std::sin(3 * a)) * std::cos(a), 0, (400 + 70 * std::cos(2 * a)) * std::sin(a)};
         c.mIsPlayer = i == 18;
     }
-    d.veh = car; d.count = 24;
+    static CarX cx[24];
+    static const char* const BR[] = {"FER", "POR", "TOY", "BMW", "CAD", "PEU", "ALP", "AMR", "ORE", "ORE", "ORE", "ORE", "ORE", "COR", "BMW", "FER", "MCL", "POR", "AMR", "FOR", "LEX", "MER", "BMW", "FER"};
+    for (int i = 0; i < 24; i++) { cx[i] = {(uint8_t)(i * 7 % 5 % 3), 0.18f + (i * 37 % 80) / 100.f, {}}; strcpy(cx[i].brand, BR[i]); }
+    cx[18] = {1, 0.38f, {'A', 'M', 'R', 0}};
+    car[15].mNumPenalties = 1;
+    d.x = cx; d.veh = car; d.count = 24;
     v.race = v.hasDelta = v.hasVe = v.canFinishCalc = true;
     v.place = 19; v.cars = 24; v.classPlace = 6; v.classCars = 11;
     v.delta = -0.34; v.last = 238.412; v.best = 237.905; v.pred = 237.565; v.timeLeft = 2535; v.lap = 9;
@@ -441,7 +461,8 @@ void makeDemo(Data& d) {
         const int f = i == -1 ? 0 : i == -2 ? 8 : 13, first = i < 0 ? f : i < 8 ? 0 : i < 13 ? 8 : 13;
         StandRow r{};
         r.car = &car[i < 0 ? f : i]; r.header = i < 0; r.count = i == -1 ? 8 : i == -2 ? 5 : 11;
-        if (i >= 0) { r.player = i == 18; r.classPlace = i - first + 1; r.gap = (i - first) * 7.3; r.classBest = i == first; }
+        if (i >= 0) { r.player = i == 18; r.classPlace = i - first + 1; r.gap = (i - first) * 7.3; r.classBest = i == first; r.interval = i == first ? 0 : 7.3 - i % 3; r.gained = i % 5 - 2; }
+        else r.gap = car[f].mBestLapTime;
         v.stand[v.standN++] = r;
     }
     const struct { int car; double gap; int lap; } R[] = {{2, 6.8, 1}, {16, 3.1, 0}, {17, 0.8, 0}, {18, 0, 0}, {19, -1.4, 0}, {9, -4.4, 1}, {21, -9.7, -1}};
@@ -473,6 +494,7 @@ void makeDemo(Data& d) {
     }
     d.radar.n = 2; d.radar.car[0] = {-2.4f, 1.5f}; d.radar.car[1] = {0.6f, 10.5f};
     d.cue = {CUE_SOON, 120};
+    t.mElapsedTime = 500; t.mLapStartET = 358.8; t.mFuelCapacity = 100; t.mHeadlights = true; t.mEngineWaterTemp = 88; t.mEngineOilTemp = 104; v.limits = 1; v.limitsMax = 4; d.info.mSession = 10;
     d.map.reset("demo");
     for (int i = 0; i < TrackMap::N; i++) {
         const double a = i * 6.28319 / TrackMap::N;
@@ -947,6 +969,18 @@ void sampleLive(ULONGLONG now) {
     playAi(!beside && d.cue.state == CUE_NONE && g_talk == TALK_IDLE);
 }
 
+// Tempo tej sesji do wykresu w launcherze. Tylko w pamieci: niczego nie zapisujemy na dysku.
+struct LapDot { int lap; double time; bool ok; };
+static std::vector<LapDot> g_laps;
+void noteLaps(const View& v, int session) {
+    static int was = -1;
+    if (session != was) { was = session; g_laps.clear(); }
+    if (!v.histN || (!g_laps.empty() && g_laps.back().lap == v.hist[0].lap)) return;
+    if (!g_laps.empty() && g_laps.back().lap > v.hist[0].lap) g_laps.clear();
+    if (g_laps.size() >= 60) g_laps.erase(g_laps.begin());
+    g_laps.push_back({v.hist[0].lap, v.hist[0].time, v.hist[0].ok});
+}
+
 void setLayout(int k) {
     if (k == g_layout) return;
     g_layout = k;
@@ -969,7 +1003,8 @@ void tick() {
             static int kindBefore = -1;
             const int ses = g_snap.info.mSession, kind = ses >= 10 ? 2 : ses >= 5 && ses <= 8 ? 1 : 0;
             if (kind != kindBefore) { kindBefore = kind; if (g_autoLayout) setLayout(kind); }
-            g_data.info = g_snap.info; g_data.veh = g_snap.veh; g_data.count = g_snap.count;
+            noteLaps(g_data.v, g_snap.info.mSession);
+            g_data.info = g_snap.info; g_data.veh = g_snap.veh; g_data.x = g_snap.x; g_data.count = g_snap.count;
             char track[64]; memcpy(track, g_snap.info.mTrackName, 64); track[63] = 0;
             if (strcmp(track, g_data.map.name)) loadMap(g_data.map, track);
         }
@@ -1148,6 +1183,7 @@ void command(int id) {
     }
     g_launcher.redraw();
     if (id >= ID_ACCENT && id < ID_ACCENT + Launcher::ACCENTS) { g_accent = Launcher::ACCENT[id - ID_ACCENT]; for (auto& p : g_panel) p.stale = true; }
+    else if (id >= ID_ME && id < ID_ME + Launcher::ACCENTS) { g_me = Launcher::MINE[id - ID_ME]; for (auto& p : g_panel) p.stale = true; }
     else if (id == ID_FOCUS) g_hideUnfocused = !g_hideUnfocused;
     else if (id == ID_AUTO) g_autoLayout = !g_autoLayout;
     else if (id == ID_COPY) { for (int k = 0; k < LAYOUTS; k++) if (k != g_layout) memcpy(g_place[k], g_place[g_layout], sizeof g_place[k]); }
@@ -1293,7 +1329,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, PWSTR args, int) {
     struct { ULONG version, mask, state; } eco{1, 1, 1};
     SetProcessInformation(GetCurrentProcess(), (PROCESS_INFORMATION_CLASS)4 /*ProcessPowerThrottling*/, &eco, sizeof eco);
 
-    for (int id : {10, 11, 12}) {  // czcionki sa w exe, nic sie nie instaluje w systemie
+    for (int id : {10, 11, 12, 13, 14, 15}) {  // czcionki sa w exe, nic sie nie instaluje w systemie
         const HRSRC r = FindResourceW(nullptr, MAKEINTRESOURCEW(id), RT_RCDATA);
         DWORD n = 0;
         if (r) AddFontMemResourceEx(LockResource(LoadResource(nullptr, r)), SizeofResource(nullptr, r), nullptr, &n);

@@ -1,0 +1,64 @@
+<!doctype html><meta charset="utf-8"><style>html,body{margin:0;background:#05070b}svg{display:block}</style>
+<svg id="s" xmlns="http://www.w3.org/2000/svg" width="1600" height="420" viewBox="0 0 1600 420">
+<defs>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0a1322"/><stop offset=".3" stop-color="#16304f"/><stop offset=".52" stop-color="#3c5272"/><stop offset=".64" stop-color="#b0704a"/><stop offset="1" stop-color="#b0704a"/></linearGradient>
+<linearGradient id="road" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b2029"/><stop offset="1" stop-color="#07090d"/></linearGradient>
+<linearGradient id="body" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#eef4fb"/><stop offset=".12" stop-color="#8594a9"/><stop offset=".34" stop-color="#38445a"/><stop offset=".62" stop-color="#1b2331"/><stop offset="1" stop-color="#0a0e15"/></linearGradient>
+<linearGradient id="acc" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#00d6be"/><stop offset="1" stop-color="#0b7f8f"/></linearGradient>
+<linearGradient id="glass" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5f7590"/><stop offset=".4" stop-color="#17202d"/><stop offset="1" stop-color="#05080c"/></linearGradient>
+<linearGradient id="beam" x1="1" y1="0" x2="0" y2="0"><stop offset="0" stop-color="#eaf6ff" stop-opacity=".85"/><stop offset="1" stop-color="#bfe4ff" stop-opacity="0"/></linearGradient>
+<linearGradient id="tail" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ff2338" stop-opacity=".9"/><stop offset="1" stop-color="#ff2338" stop-opacity="0"/></linearGradient>
+<linearGradient id="fadeL" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#0c0f15"/><stop offset=".24" stop-color="#0c0f15" stop-opacity=".86"/><stop offset=".5" stop-color="#0c0f15" stop-opacity="0"/></linearGradient>
+<radialGradient id="glow"><stop offset="0" stop-color="#fff"/><stop offset=".2" stop-color="#dff2ff" stop-opacity=".75"/><stop offset="1" stop-color="#7cc7ff" stop-opacity="0"/></radialGradient>
+<filter id="b3"><feGaussianBlur stdDeviation="3"/></filter><filter id="b9"><feGaussianBlur stdDeviation="9"/></filter><filter id="b22"><feGaussianBlur stdDeviation="22"/></filter><filter id="mx" x="-20%" width="140%"><feGaussianBlur stdDeviation="16 .4"/></filter>
+</defs>
+<rect width="1600" height="420" fill="url(#sky)"/>
+<g id="stand"></g><g id="bokeh"></g>
+<rect y="282" width="1600" height="138" fill="url(#road)"/>
+<g id="kerb" filter="url(#mx)"></g><g id="streak" filter="url(#mx)"></g>
+<!-- auto: przod w lewo -->
+<g transform="translate(668 104) scale(1.06)">
+ <ellipse cx="405" cy="208" rx="430" ry="15" fill="#000" opacity=".85" filter="url(#b9)"/>
+ <path d="M12 168 L-560 112 L-560 236 L10 190Z" fill="url(#beam)" opacity=".8" filter="url(#b9)"/>
+ <path d="M800 98 L1250 84 L1250 128 L800 124Z" fill="url(#tail)" opacity=".55" filter="url(#b9)"/>
+ <!-- skrzydlo i pletwa -->
+ <path d="M742 34 L846 26 L850 40 L744 48Z" fill="#0b0f16"/><path d="M742 34 L846 26 L847 30 L742 39Z" fill="#00d6be"/>
+ <path d="M768 44 L782 44 L796 104 L774 104Z" fill="#141a24"/><path d="M838 24 L856 24 L852 86 L834 82Z" fill="#1a212d"/>
+ <path d="M430 62 C520 44 640 40 734 46 L742 104 L470 108Z" fill="#121823"/><path d="M430 62 C520 44 640 40 734 46 L735 51 C640 45 520 50 436 67Z" fill="#cfd8e4" opacity=".7"/>
+ <!-- nadwozie -->
+ <path d="M4 172 C16 142 64 124 112 112 C150 84 220 78 262 100 C284 104 300 100 314 88 C348 58 398 46 450 48 C508 50 548 66 590 82 C640 72 712 74 762 92 C802 98 822 108 824 124 L820 176 L806 192 L30 194 L2 186Z" fill="url(#body)"/>
+ <!-- pas w kolorze przewodnim -->
+ <path d="M20 160 C120 136 250 132 330 134 L560 128 L824 122 L822 146 L560 156 L330 162 C230 160 110 160 14 174Z" fill="url(#acc)"/>
+ <path d="M330 134 L560 128 L824 122 L824 126 L560 133 L330 139 C250 137 120 141 18 164 L20 160 C120 136 250 132 330 134Z" fill="#fff" opacity=".45"/>
+ <!-- kabina -->
+ <path d="M326 96 C356 66 400 56 446 57 C484 58 512 68 536 82 L520 104 L352 112Z" fill="url(#glass)"/>
+ <path d="M340 92 C366 70 402 62 440 62 L424 76 C392 78 366 86 346 100Z" fill="#dbe9f7" opacity=".55"/>
+ <path d="M452 57 L468 58 L462 107 L440 108Z" fill="#0a0d13"/>
+ <!-- wloty, linie, cien -->
+ <path d="M560 96 C600 90 640 92 668 100 L650 116 L574 118Z" fill="#070a0f"/><path d="M286 150 L540 142 L530 176 L300 182Z" fill="#0a0e15" opacity=".88"/>
+ <path d="M300 156 L520 149" stroke="#55637a" stroke-width="2"/><path d="M2 184 L826 172 L818 192 L22 200Z" fill="#05070b"/><path d="M4 186 L300 188 L560 182 L822 174" stroke="#00d6be" stroke-width="2.5" fill="none" opacity=".9"/>
+ <!-- numer -->
+ <g transform="translate(360 0) skewX(-10)"><rect x="236" y="98" width="0" height="0"/></g>
+ <!-- nadkola i kola -->
+ <g id="w1" transform="translate(172 158)"></g><g id="w2" transform="translate(692 156)"></g>
+ <!-- swiatla -->
+ <path d="M22 150 L70 130 L74 138 L28 160Z" fill="#fff"/><path d="M30 164 L78 144 L80 149 L34 170Z" fill="#d8efff"/>
+ <circle cx="44" cy="148" r="96" fill="url(#glow)" opacity=".95"/><circle cx="44" cy="148" r="26" fill="#fff" filter="url(#b9)"/>
+ <rect x="812" y="100" width="12" height="30" rx="3" fill="#ff2b3f"/><circle cx="820" cy="114" r="46" fill="#ff2b3f" opacity=".38" filter="url(#b9)"/>
+</g>
+<g id="front" filter="url(#mx)"></g>
+<rect width="1600" height="420" fill="url(#fadeL)"/>
+</svg>
+<script>
+let seed=7;const R=()=>(seed=(seed*16807)%2147483647)/2147483647,$=i=>document.getElementById(i),add=(g,h)=>$(g).insertAdjacentHTML('beforeend',h);
+// trybuna i drzewa w tle
+let d='M0 282';for(let x=0;x<=1600;x+=26)d+=` L${x} ${238+Math.sin(x/90)*10+R()*16}`;add('stand',`<path d="${d} L1600 282Z" fill="#070a11" opacity=".95"/>`);
+add('stand','<path d="M930 250 L1470 176 L1490 176 L1490 282 L930 282Z" fill="#0b1019"/><path d="M930 246 L1480 168 L1490 174 L936 252Z" fill="#33415a"/>');
+for(let i=0;i<90;i++)add('stand',`<rect x="${960+R()*510}" y="${238+R()*34}" width="3" height="3" fill="${['#ffd9a0','#bfe4ff','#ff9a7a','#fff'][i%4]}" opacity="${.2+R()*.5}"/>`);
+for(let i=0;i<34;i++){const x=R()*1600,y=150+R()*110,r=5+R()*20;add('bokeh',`<circle cx="${x}" cy="${y}" r="${r}" fill="${['#ffb35c','#7cc7ff','#ff5d5d','#fff1cf','#00d6be'][i%5]}" opacity="${.2+R()*.45}" filter="url(#b3)"/>`)}
+for(let x=-40;x<1640;x+=74)add('kerb',`<path d="M${x} 296 l37 0 l-14 14 l-37 0Z" fill="#c9222f"/><path d="M${x+37} 296 l37 0 l-14 14 l-37 0Z" fill="#dfe5ee"/>`);
+for(let i=0;i<46;i++)add('streak',`<rect x="${R()*1600}" y="${316+R()*100}" width="${160+R()*460}" height="${1+R()*2.4}" fill="${i%6?'#8fa3bf':'#00d6be'}" opacity="${.05+R()*.25}"/>`);
+for(let i=0;i<9;i++)add('front',`<rect x="${900+R()*700}" y="${120+R()*170}" width="${240+R()*300}" height="${1.5+R()*3}" fill="${i%3?'#cfe6ff':'#ff4456'}" opacity="${.12+R()*.25}"/>`);
+for(const w of ['w1','w2']){add(w,'<path d="M-62 -4 C-60 -66 60 -66 62 -6 L62 34 L-62 34Z" fill="#04060a"/><circle r="49" fill="#0b0d12"/><circle r="49" fill="none" stroke="#262c37" stroke-width="3"/><circle r="36" fill="#171c25"/><circle r="36" fill="none" stroke="#8995a8" stroke-width="2.5"/><circle r="45" fill="none" stroke="#ffc93c" stroke-width="1.6" stroke-dasharray="46 24" opacity=".9"/>');
+ for(let i=0;i<12;i++)add(w,`<path d="M-3 -8 L-6 -34 L6 -34 L3 -8Z" fill="#a9b4c4" opacity=".72" transform="rotate(${i*30})" filter="url(#b3)"/>`);add(w,'<circle r="8" fill="#e13b3b"/><circle r="4" fill="#ffd2d2"/>');}
+</script>

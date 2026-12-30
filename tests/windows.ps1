@@ -32,7 +32,7 @@ Add-Type -Namespace W -Name U -MemberDefinition '[DllImport("user32.dll", CharSe
 function Launcher { $h = [W.U]::FindWindow('LMUOverlayLauncher', 'LMU Overlay'); $h -ne [IntPtr]::Zero -and [W.U]::IsWindowVisible($h) }
 if (-not (Launcher)) { throw 'launcher sie nie otworzyl' }
 $glowne = [W.U]::FindWindow('LMUOverlayMain', 'LMU Overlay')
-foreach ($i in 0..5) { $null = [W.U]::PostMessage($glowne, 0x111, [IntPtr](700 + $i), [IntPtr]::Zero); Start-Sleep -Milliseconds 700; $null = Dziala; Zrzut "strona$i" }
+foreach ($i in 0..6) { $null = [W.U]::PostMessage($glowne, 0x111, [IntPtr](700 + $i), [IntPtr]::Zero); Start-Sleep -Milliseconds 700; $null = Dziala; Zrzut "strona$i" }
 $null = [W.U]::PostMessage([W.U]::FindWindow('LMUOverlayLauncher', 'LMU Overlay'), 0x112, [IntPtr]0xF060, [IntPtr]::Zero); Start-Sleep 1; $null = Dziala
 if (Launcher) { throw 'launcher sie nie zamknal' }
 Start-Process $exe; Start-Sleep 2

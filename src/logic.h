@@ -3,13 +3,31 @@
 #include "lmu_data.h"
 #include <cmath>
 #include <cstring>
+#include <initializer_list>
 
+struct CarX { uint8_t comp; float ve; char brand[4]; };  // z telemetrii auta: mieszanka (0-3), energia 0..1 (<=0 = brak), skrot marki
 struct Snapshot {  // spojna kopia tylko tych danych, ktorych potrzebujemy
     LMUScoringInfo info;
     LMUVehicleScoring veh[LMU_MAX_VEHICLES];
+    CarX x[LMU_MAX_VEHICLES];
     int count;
     LMUVehicleTelemetry tele;  // tylko auto gracza
 };
+
+// Skrot marki z nazwy modelu albo zespolu; znakow firmowych nie uzywamy.
+inline void brandOf(const char* model, const char* team, char (&out)[4]) {
+    static const struct { const char *key, *code; } B[] = {{"ferrari", "FER"}, {"499p", "FER"}, {"296", "FER"}, {"488", "FER"}, {"porsche", "POR"}, {"963", "POR"}, {"911", "POR"}, {"toyota", "TOY"}, {"gr010", "TOY"},
+        {"bmw", "BMW"}, {"m hybrid", "BMW"}, {"m4", "BMW"}, {"cadillac", "CAD"}, {"v-series", "CAD"}, {"aston", "AMR"}, {"valkyrie", "AMR"}, {"vantage", "AMR"}, {"peugeot", "PEU"}, {"9x8", "PEU"}, {"alpine", "ALP"}, {"a424", "ALP"},
+        {"lamborghini", "LAM"}, {"sc63", "LAM"}, {"huracan", "LAM"}, {"isotta", "ISO"}, {"tipo6", "ISO"}, {"glickenhaus", "SCG"}, {"scg", "SCG"}, {"vanwall", "VAN"}, {"vandervell", "VAN"}, {"genesis", "GEN"}, {"gmr", "GEN"},
+        {"corvette", "COR"}, {"c8", "COR"}, {"z06", "COR"}, {"mclaren", "MCL"}, {"720s", "MCL"}, {"ford", "FOR"}, {"mustang", "FOR"}, {"lexus", "LEX"}, {"rc f", "LEX"}, {"mercedes", "MER"}, {"amg", "MER"},
+        {"oreca", "ORE"}, {"ligier", "LIG"}, {"ginetta", "GIN"}, {"duqueine", "DUQ"}, {"adess", "ADE"}};
+    out[0] = 0;
+    for (const char* src : {model, team}) {
+        char s[65] = {};
+        for (int i = 0; i < 64 && src[i]; i++) s[i] = src[i] >= 'A' && src[i] <= 'Z' ? (char)(src[i] + 32) : src[i];
+        for (const auto& b : B) if (std::strstr(s, b.key)) { std::memcpy(out, b.code, 4); return; }
+    }
+}
 
 inline bool okNum(double v) { return std::isfinite(v); }
 inline double clampd(double v, double lo, double hi) { return v < lo ? lo : v > hi ? hi : v; }
@@ -38,6 +56,8 @@ struct StandRow {
     bool header, player, classBest;
     int classPlace, count, lapsDown;   // count: ile aut w klasie (naglowek)
     double gap;                        // do lidera klasy; w treningu roznica najlepszych okrazen
+    double interval;                   // do auta przed w klasie
+    int gained;                        // zysk (+) lub strata (-) miejsc w klasie od startu
 };
 constexpr int STAND_MAX = 26;
 
@@ -396,18 +416,25 @@ private:
             }
             const int room = me >= 0 ? mine : 3;
             if (v.standN + 2 > STAND_MAX) return;
-            v.stand[v.standN++] = {lead[k], true, false, false, 0, n, 0, 0};
+            v.stand[v.standN++] = {lead[k], true, false, false, 0, n, 0, best, 0, 0};
             // Czolowa trojka zawsze, reszta to okno wokol gracza.
             const int win = room - 3;
             int from = me >= 0 && n > room ? (int)clampd(me - win / 2, 3, n - win) : 3;
             for (int i = 0; i < n && v.standN < STAND_MAX; i++) {
                 if (i >= 3 && (i < from || i >= from + win)) continue;
-                StandRow r{c[i], false, c[i] == &p, best > 0 && c[i]->mBestLapTime == best, i + 1, 0, 0, 0};
+                StandRow r{c[i], false, c[i] == &p, best > 0 && c[i]->mBestLapTime == best, i + 1, 0, 0, 0, 0, 0};
+                if (v.race && c[i]->mQualification > 0) {  // miejsce startowe w klasie
+                    int from = 1; bool all = true;
+                    for (int j = 0; j < n; j++) { from += c[j]->mQualification < c[i]->mQualification; all &= c[j]->mQualification > 0; }
+                    if (all) r.gained = from - (i + 1);
+                }
                 if (v.race) {
                     r.lapsDown = c[i]->mLapsBehindLeader - c[0]->mLapsBehindLeader;
                     r.gap = c[i]->mTimeBehindLeader - c[0]->mTimeBehindLeader;
+                    if (i && c[i]->mLapsBehindLeader == c[i - 1]->mLapsBehindLeader) r.interval = c[i]->mTimeBehindLeader - c[i - 1]->mTimeBehindLeader;
                 } else if (c[i]->mBestLapTime > 0 && c[0]->mBestLapTime > 0) {
                     r.gap = c[i]->mBestLapTime - c[0]->mBestLapTime;
+                    if (i && c[i - 1]->mBestLapTime > 0) r.interval = c[i]->mBestLapTime - c[i - 1]->mBestLapTime;
                 }
                 v.stand[v.standN++] = r;
             }

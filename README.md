@@ -23,6 +23,10 @@ i gdy sam włączysz „Żywe AI”.
 
 ![Launcher](docs/launcher.png)
 
+Strona `Overlaye` pokazuje podgląd każdego panelu, a `Układ ekranu` pozwala przesuwać je na miniaturze ekranu.
+
+![Układ ekranu](docs/launcher-uklad.png)
+
 Zamknięcie launchera nie wyłącza overlaya: czeka na grę przy zegarze. Kliknięcie tam ikony otwiera launcher, prawy przycisk daje to samo jako menu.
 
 **Aktualizacje:** overlay sprawdza je po uruchomieniu i co 12 godzin, nigdy w trakcie jazdy. Pyta o zgodę, pobiera instalator z tego
@@ -35,18 +39,19 @@ do `%LOCALAPPDATA%\Programs\LMU Overlay`.
 
 | Panel | Zawartość |
 |---|---|
-| Główny | pozycja, delta, czas do końca, ostatnie / najlepsze / **przewidywane** okrążenie, flagi i kary |
+| Sesja | czas do końca, pozycja w klasie i ogólnie, okrążenie, limity toru, godzina w grze |
+| Delta i flagi | różnica do najlepszego okrążenia, **przewidywany** czas, flagi i kary |
 | Pasek LIFT | tylko gdy oszczędzanie skreśla cały postój: ile metrów wcześniej puścić gaz, odliczanie, `LIFT!`, `TOCZ SIĘ` |
-| Klasyfikacja | wszystkie klasy; twoja szerzej, z oknem wokół ciebie; straty, czasy, postoje, boks |
-| Auta w pobliżu | 3 przed i 3 za tobą na torze; czerwone = okrążenie przed tobą, niebieskie = dublowane, żółte pole = poniżej 1 s |
-| Deska | bieg, prędkość, obroty z diodami zmiany biegu, bateria, TC/ABS (świecą, gdy działają), balans, mapa, stabilizatory, ogranicznik |
+| Klasyfikacja | wszystkie klasy, twoja szerzej: marka, kary i boks, awans od startu, mieszanka opon, energia, ostatni czas, strata do lidera klasy, odstęp do auta przed |
+| Auta w pobliżu | 3 przed i 3 za tobą na torze, z oponami i energią; czerwone = okrążenie przed tobą, niebieskie = dublowane, żółte pole = poniżej 1 s |
+| Deska | bieg, prędkość, obroty, kontrolki (świecą, gdy coś działa), energia, bateria, TC, ABS, balans, mapa, stabilizatory |
 | Pedały | wykres gazu, hamulca i kierownicy; żółty hamulec = działa ABS |
-| Paliwo i energia | ile zostało, zużycie na okrążenie (średnia z 5), na ile okrążeń, ile dolać do mety |
-| Strategia | (wyścig) postoje, kiedy boks, co ustawić w menu pitstopu, fuel ratio, szacowany czas postoju, cel zużycia |
-| Opony | 3 temperatury powierzchni, temperatura karkasu, zużycie i zużycie **na okrążenie**, ciśnienie, hamulce, mieszanka |
-| Okrążenia i sektory | sektory (fioletowy = najlepszy w klasie, zielony = twój rekord), okrążenie idealne, 5 ostatnich okrążeń ze zużyciem |
-| Mapa toru | uczy się sama w ciągu pierwszego okrążenia i zapisuje w folderze `maps` |
-| Pogoda | temperatury, deszcz, mokro, grip, godzina w grze i prognoza szans deszczu na całą sesję |
+| Paliwo i energia | ile zostało, zużycie średnie i ostatnie, zasięg, ile dolać do mety, cel zużycia na okrążenie lub dwa więcej |
+| Strategia | (wyścig) kiedy boks, co ustawić w menu pitstopu, fuel ratio, czas postoju, pozycja po nim, cel oszczędzania |
+| Opony | 3 temperatury bieżnika, temperatura karkasu, zużycie na okrążenie i **stan na mecie**, ciśnienie, hamulce, mieszanka |
+| Okrążenia i sektory | bieżący czas, okrążenie idealne i przewidywane, sektory (fioletowy = najlepszy w klasie, zielony = twój rekord), 5 ostatnich okrążeń ze zużyciem |
+| Mapa toru | wszystkie auta, twoja klasa z numerem miejsca; uczy się sama w ciągu pierwszego okrążenia i zapisuje w folderze `maps` |
+| Pogoda | temperatury, deszcz, mokro, grip i prognoza szans deszczu na całą sesję |
 | Radar | pojawia się, gdy ktoś jest obok; czerwony pasek = auto przy twoim boku |
 | Uszkodzenia | pojawia się, gdy coś jest uszkodzone |
 | Po postoju | (wyścig, gdy czeka cię boks) pozycja w klasie po postoju i auta, między którymi wyjedziesz na tor |
@@ -128,7 +133,7 @@ W trybie ustawiania wybierz z menu `Układ`, który edytujesz, albo skopiuj goto
 
 ## LMU-Overlay.ini (obok exe; edytuj przy zamkniętym overlayu)
 
-`accent=00D6BE` kolor akcentu (RRGGBB), `opacity` krycie tła 0-100, `scale` rozmiar wszystkiego 50-300,
+`accent=00D6BE` kolor launchera i `my_row=DE1C2A` kolor twojego wiersza (RRGGBB), `opacity` krycie tła 0-100, `scale` rozmiar wszystkiego 50-300,
 `fuel_ratio=0.85` własne ratio (0 = z gry), `max_saving_percent` najwięcej oszczędzania dla LIFT (0 = wyłącz).
 W sekcji `[voice]`: `volume` 0-100, `pitch` ton głosu w półtonach (-8 do 8, zwykle 1), `rate` tempo głosu Windows (-10 do 10), `log=1` zapisuje komunikaty do `voice.log`.
 
